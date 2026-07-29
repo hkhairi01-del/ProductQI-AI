@@ -1,0 +1,284 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/AuthContext';
+
+export default function RegisterScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { signUp } = useAuth();
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleRegister = async () => {
+    if (!email.trim() || !password) {
+      setError('Email and password are required');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await signUp(email.trim(), password, name.trim() || undefined);
+      router.back();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Close button */}
+        <TouchableOpacity
+          style={[styles.closeBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+          onPress={() => router.back()}
+          activeOpacity={0.8}
+        >
+          <Feather name="x" size={18} color={colors.foreground} />
+        </TouchableOpacity>
+
+        {/* Logo */}
+        <View style={styles.logoArea}>
+          <View style={[styles.logoIcon, { backgroundColor: `${colors.primary}22` }]}>
+            <Feather name="cpu" size={28} color={colors.primary} />
+          </View>
+          <Text style={[styles.appName, { color: colors.foreground }]}>Create Account</Text>
+          <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
+            Save products, track competitors, and sync across all your devices.
+          </Text>
+        </View>
+
+        {/* Form */}
+        <View style={styles.form}>
+          {/* Name (optional) */}
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.foreground }]}>
+              Name <Text style={{ color: colors.mutedForeground }}>(optional)</Text>
+            </Text>
+            <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+              <Feather name="user" size={16} color={colors.mutedForeground} />
+              <TextInput
+                style={[styles.input, { color: colors.foreground }]}
+                value={name}
+                onChangeText={setName}
+                placeholder="Your name"
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="words"
+                textContentType="name"
+                autoComplete="name"
+              />
+            </View>
+          </View>
+
+          {/* Email */}
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.foreground }]}>Email</Text>
+            <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+              <Feather name="mail" size={16} color={colors.mutedForeground} />
+              <TextInput
+                style={[styles.input, { color: colors.foreground }]}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
+              />
+            </View>
+          </View>
+
+          {/* Password */}
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.foreground }]}>Password</Text>
+            <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+              <Feather name="lock" size={16} color={colors.mutedForeground} />
+              <TextInput
+                style={[styles.input, { color: colors.foreground }]}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Min. 8 characters"
+                placeholderTextColor={colors.mutedForeground}
+                secureTextEntry={!showPassword}
+                textContentType="newPassword"
+                autoComplete="new-password"
+                returnKeyType="done"
+                onSubmitEditing={handleRegister}
+              />
+              <TouchableOpacity onPress={() => setShowPassword((s) => !s)} activeOpacity={0.7}>
+                <Feather
+                  name={showPassword ? 'eye-off' : 'eye'}
+                  size={16}
+                  color={colors.mutedForeground}
+                />
+              </TouchableOpacity>
+            </View>
+            {password.length > 0 && password.length < 8 && (
+              <Text style={[styles.hint, { color: colors.warning }]}>
+                {8 - password.length} more characters needed
+              </Text>
+            )}
+          </View>
+
+          {/* Error */}
+          {error && (
+            <View style={[styles.errorBox, { backgroundColor: `${colors.destructive}18`, borderColor: `${colors.destructive}44` }]}>
+              <Feather name="alert-circle" size={14} color={colors.destructive} />
+              <Text style={[styles.errorText, { color: colors.destructive }]}>{error}</Text>
+            </View>
+          )}
+
+          {/* Register button */}
+          <TouchableOpacity
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: loading ? colors.secondary : colors.primary },
+            ]}
+            onPress={handleRegister}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+            ) : (
+              <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
+                Create Account
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Divider */}
+          <View style={styles.divider}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>already have an account?</Text>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          </View>
+
+          {/* Sign in link */}
+          <TouchableOpacity
+            style={[styles.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
+            onPress={() => router.replace('/(auth)/login')}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scroll: { paddingHorizontal: 24 },
+  closeBtn: {
+    alignSelf: 'flex-end',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+  },
+  logoArea: { alignItems: 'center', gap: 12, marginBottom: 40 },
+  logoIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appName: { fontSize: 26, fontFamily: 'Inter_700Bold' },
+  tagline: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'center',
+    lineHeight: 21,
+    paddingHorizontal: 16,
+  },
+  form: { gap: 16 },
+  field: { gap: 8 },
+  label: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    height: 50,
+  },
+  input: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular' },
+  hint: { fontSize: 12, fontFamily: 'Inter_400Regular' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+  },
+  errorText: { flex: 1, fontSize: 13, fontFamily: 'Inter_500Medium' },
+  primaryBtn: {
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  primaryBtnText: { fontSize: 16, fontFamily: 'Inter_700Bold' },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginVertical: 4,
+  },
+  dividerLine: { flex: 1, height: 1 },
+  dividerText: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  secondaryBtn: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+});

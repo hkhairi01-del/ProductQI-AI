@@ -66,6 +66,7 @@ async function buildAll() {
       "@google-cloud/*",
       "@google/*",
       "googleapis",
+      "@replit/*",
       "firebase-admin",
       "@parcel/watcher",
       "@sentry/profiling-node",

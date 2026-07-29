@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/AuthContext';
 import { useTrendingProducts, useDailyPicks, useDashboardStats } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ProductCard';
 import { StatCard } from '@/components/StatCard';
@@ -29,6 +31,8 @@ function fmtNum(n: number): string {
 export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user } = useAuth();
   const [selectedCategory, setSelectedCategory] = React.useState('all');
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -82,10 +86,21 @@ export default function DashboardScreen() {
           </Text>
           <Text style={[styles.appName, { color: colors.foreground }]}>ProductIntel</Text>
         </View>
-        <View style={[styles.aiChip, { backgroundColor: `${colors.primary}22`, borderColor: colors.primary }]}>
-          <Feather name="cpu" size={12} color={colors.primary} />
-          <Text style={[styles.aiChipText, { color: colors.primary }]}>AI ACTIVE</Text>
-        </View>
+        <TouchableOpacity
+          style={[styles.profileBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+          onPress={() => router.push('/profile')}
+          activeOpacity={0.8}
+        >
+          {user ? (
+            <View style={[styles.avatarCircle, { backgroundColor: `${colors.primary}22` }]}>
+              <Text style={[styles.avatarInitial, { color: colors.primary }]}>
+                {(user.name || user.email).charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          ) : (
+            <Feather name="user" size={16} color={colors.mutedForeground} />
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Stats Row */}
@@ -288,16 +303,23 @@ const styles = StyleSheet.create({
   },
   greeting: { fontSize: 13, fontFamily: 'Inter_400Regular' },
   appName: { fontSize: 26, fontFamily: 'Inter_700Bold', lineHeight: 32 },
-  aiChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  profileBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  aiChipText: { fontSize: 10, fontFamily: 'Inter_700Bold', letterSpacing: 0.5 },
+  avatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: { fontSize: 16, fontFamily: 'Inter_700Bold' },
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
   section: { marginBottom: 24 },
   insightsCol: { gap: 10 },

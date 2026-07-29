@@ -1,24 +1,124 @@
+import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 
 const isDev = process.env.NODE_ENV !== "production";
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? "ProductIntel AI <onboarding@resend.dev>";
+const APP_URL = process.env.APP_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN ?? "localhost"}`;
 
-export async function sendVerificationEmail(to: string, token: string): Promise<void> {
-  const link = `${process.env.APP_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`}/verify-email?token=${token}`;
+// Lazily initialised — avoids a startup crash when the connector is absent.
+let _connectors: ReplitConnectors | null = null;
+function getConnectors(): ReplitConnectors {
+  if (!_connectors) _connectors = new ReplitConnectors();
+  return _connectors;
+}
 
-  if (isDev) {
-    logger.info({ to, link, token }, "📧 [DEV] Email verification — use this token in the app");
-  } else {
-    // TODO: Plug in an SMTP provider (set SMTP_URL) or transactional email API
-    logger.warn({ to }, "Email not sent — configure SMTP_URL for production email delivery");
+async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+  try {
+    const c = getConnectors();
+    const res = await c.proxy("resend", "/emails", {
+      method: "POST",
+      body: { from: FROM_EMAIL, to: [to], subject, html },
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      logger.warn({ to, subject, status: res.status, body: text }, "Resend delivery failed");
+      return;
+    }
+    logger.info({ to, subject }, "Email sent via Resend");
+  } catch (err) {
+    // Connector not authorised, network issue, or SDK unavailable — degrade gracefully.
+    logger.warn({ err, to, subject }, "Email send failed — Resend connector may not be configured");
   }
 }
 
-export async function sendPasswordResetEmail(to: string, token: string): Promise<void> {
-  const link = `${process.env.APP_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`}/reset-password?token=${token}`;
+// ─── Public API ───────────────────────────────────────────────────────────────
 
+export async function sendVerificationEmail(to: string, emailToken: string): Promise<void> {
+  const link = `${APP_URL}/verify-email?token=${emailToken}`;
   if (isDev) {
-    logger.info({ to, link, token }, "📧 [DEV] Password reset — use this token in the app");
-  } else {
-    logger.warn({ to }, "Email not sent — configure SMTP_URL for production email delivery");
+    logger.info({ to, link, token: emailToken }, "📧 [DEV] Email verification link");
   }
+  await sendEmail(to, "Verify your ProductIntel AI email", verificationTemplate(link));
+}
+
+export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
+  const link = `${APP_URL}/reset-password?token=${resetToken}`;
+  if (isDev) {
+    logger.info({ to, link, token: resetToken }, "📧 [DEV] Password reset link");
+  }
+  await sendEmail(to, "Reset your ProductIntel AI password", passwordResetTemplate(link));
+}
+
+export async function sendWelcomeEmail(to: string, name?: string | null): Promise<void> {
+  await sendEmail(to, "Welcome to ProductIntel AI 🎉", welcomeTemplate(name));
+}
+
+// ─── HTML Templates ───────────────────────────────────────────────────────────
+
+function base(title: string, body: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title}</title>
+  <style>
+    body { margin: 0; padding: 0; background: #0f0f0f; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .wrapper { max-width: 560px; margin: 40px auto; background: #1a1a1a; border-radius: 12px; overflow: hidden; border: 1px solid #2a2a2a; }
+    .header { background: linear-gradient(135deg, #6c47ff 0%, #a855f7 100%); padding: 32px 40px; }
+    .header h1 { margin: 0; color: #fff; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .body { padding: 32px 40px; color: #d1d1d1; font-size: 15px; line-height: 1.6; }
+    .body p { margin: 0 0 16px; }
+    .btn { display: inline-block; margin: 8px 0 24px; padding: 14px 28px; background: #6c47ff; color: #fff !important; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; }
+    .footer { padding: 20px 40px; border-top: 1px solid #2a2a2a; color: #555; font-size: 12px; }
+    .footer a { color: #6c47ff; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header"><h1>ProductIntel AI</h1></div>
+    <div class="body">${body}</div>
+    <div class="footer">
+      You're receiving this because you signed up for ProductIntel AI.
+      If you didn't, you can safely ignore this email.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+function verificationTemplate(link: string): string {
+  return base("Verify your email", `
+    <p>Thanks for joining ProductIntel AI! Please verify your email address to unlock all features.</p>
+    <a class="btn" href="${link}">Verify Email Address</a>
+    <p>This link expires in 24 hours. If you didn't create an account, you can safely ignore this email.</p>
+    <p style="font-size:13px;color:#555;">Or copy this link into your browser:<br/>
+    <a href="${link}" style="color:#6c47ff;word-break:break-all;">${link}</a></p>
+  `);
+}
+
+function passwordResetTemplate(link: string): string {
+  return base("Reset your password", `
+    <p>We received a request to reset your ProductIntel AI password.</p>
+    <a class="btn" href="${link}">Reset Password</a>
+    <p>This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email — your password will not change.</p>
+    <p style="font-size:13px;color:#555;">Or copy this link into your browser:<br/>
+    <a href="${link}" style="color:#6c47ff;word-break:break-all;">${link}</a></p>
+  `);
+}
+
+function welcomeTemplate(name?: string | null): string {
+  const greeting = name ? `Hi ${name},` : "Welcome!";
+  return base("Welcome to ProductIntel AI 🎉", `
+    <p>${greeting}</p>
+    <p>Your account is ready. ProductIntel AI helps you discover winning dropshipping products, analyze ad creatives, and stay ahead of market trends — all powered by AI.</p>
+    <p><strong>What you can do:</strong></p>
+    <ul style="padding-left:20px;margin:0 0 20px;">
+      <li style="margin-bottom:8px;">🔍 Discover trending products with real-time signals</li>
+      <li style="margin-bottom:8px;">📈 Analyze top-performing ad creatives</li>
+      <li style="margin-bottom:8px;">🤖 Get AI-powered product intelligence</li>
+      <li style="margin-bottom:8px;">📊 Track market trends in your niche</li>
+    </ul>
+    <p>Open the app to get started.</p>
+  `);
 }

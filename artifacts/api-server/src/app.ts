@@ -6,6 +6,10 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 
+// Replit runs behind a reverse proxy — trust the first X-Forwarded-For hop
+// so express-rate-limit sees the real client IP, not the proxy IP.
+app.set("trust proxy", 1);
+
 const isDev = process.env.NODE_ENV !== "production";
 
 function buildAllowedOrigins(): string[] {

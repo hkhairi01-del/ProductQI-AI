@@ -3,9 +3,10 @@ import { createPublicKey, createVerify, randomUUID } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { Router } from "express";
 import { db, emailVerifications, passwordResets, sessions, users } from "@workspace/db";
-import { sendPasswordResetEmail, sendVerificationEmail } from "../lib/email";
+import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../lib/email";
 import { omitPasswordHash, requireAuth, type RequestWithUser } from "../lib/auth";
 import { logger } from "../lib/logger";
+import { signinLimiter, signupLimiter, passwordLimiter } from "../middlewares/rateLimiter";
 
 const router = Router();
 const isDev = process.env.NODE_ENV !== "production";
@@ -25,7 +26,7 @@ async function createSession(userId: number): Promise<string> {
 }
 
 // ─── Sign Up ──────────────────────────────────────────────────────────────────
-router.post("/signup", async (req, res) => {
+router.post("/signup", signupLimiter, async (req, res) => {
   try {
     const { email, password, name } = req.body as Record<string, string>;
 
@@ -63,6 +64,10 @@ router.post("/signup", async (req, res) => {
     });
 
     await sendVerificationEmail(emailLower, verificationToken);
+    // Fire-and-forget — welcome email failure must not block signup
+    sendWelcomeEmail(emailLower, name?.trim() || null).catch((err) =>
+      logger.warn({ err }, "Welcome email failed"),
+    );
 
     const sessionToken = await createSession(user.id);
 
@@ -78,7 +83,7 @@ router.post("/signup", async (req, res) => {
 });
 
 // ─── Sign In ──────────────────────────────────────────────────────────────────
-router.post("/signin", async (req, res) => {
+router.post("/signin", signinLimiter, async (req, res) => {
   try {
     const { email, password } = req.body as Record<string, string>;
 
@@ -194,7 +199,7 @@ router.post("/resend-verification", requireAuth, async (req, res) => {
 });
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
-router.post("/forgot-password", async (req, res) => {
+router.post("/forgot-password", passwordLimiter, async (req, res) => {
   try {
     const { email } = req.body as { email?: string };
     if (!email) {
@@ -222,7 +227,7 @@ router.post("/forgot-password", async (req, res) => {
 });
 
 // ─── Reset Password ───────────────────────────────────────────────────────────
-router.post("/reset-password", async (req, res) => {
+router.post("/reset-password", passwordLimiter, async (req, res) => {
   try {
     const { token: t, password } = req.body as Record<string, string>;
 
@@ -382,7 +387,7 @@ router.post("/apple", async (req, res) => {
     const header = JSON.parse(Buffer.from(headerB64, "base64url").toString()) as { kid: string };
     const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString()) as {
       sub: string; email?: string; email_verified?: boolean | string;
-      exp: number; iss: string;
+      exp: number; iss: string; aud?: string | string[];
     };
 
     if (payload.exp < Math.floor(Date.now() / 1000)) {
