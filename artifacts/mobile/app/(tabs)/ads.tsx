@@ -30,7 +30,7 @@ export default function AdsScreen() {
   const insets = useSafeAreaInsets();
   const [platform, setPlatform] = useState<Platform_Filter>('all');
 
-  const { data, isLoading, isFetching, refetch } = useAds(platform);
+  const { data, isLoading, isFetching, refetch, isError } = useAds(platform);
   const ads = data?.ads ?? [];
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -103,13 +103,13 @@ export default function AdsScreen() {
           </View>
           <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
-              ${(ads.reduce((s: number, a: Ad) => s + a.estimatedSpend, 0) / 1000).toFixed(0)}K
+              ${(ads.reduce((s: number, a: Ad) => s + (a.estimatedSpend ?? 0), 0) / 1000).toFixed(0)}K
             </Text>
             <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Est. Spend</Text>
           </View>
           <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
-              {Math.round(ads.reduce((s: number, a: Ad) => s + a.runningDays, 0) / Math.max(ads.length, 1))}d
+              {Math.round(ads.reduce((s: number, a: Ad) => s + (a.runningDays ?? 0), 0) / Math.max(ads.length, 1))}d
             </Text>
             <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Avg Duration</Text>
           </View>
@@ -126,6 +126,17 @@ export default function AdsScreen() {
             <SkeletonProductCard key={i} />
           ))}
         </>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.empty}>
+          <Feather name="wifi-off" size={40} color={colors.destructive} />
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Failed to load ads</Text>
+          <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
+            Check your connection and pull down to retry
+          </Text>
+        </View>
       );
     }
     return (

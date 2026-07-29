@@ -410,7 +410,7 @@ router.post("/apple", async (req, res) => {
     // Verify signature against Apple's JWKS
     const jwksRes = await fetch("https://appleid.apple.com/auth/keys");
     if (!jwksRes.ok) throw new Error("Failed to fetch Apple JWKS");
-    const { keys } = await jwksRes.json() as { keys: JsonWebKey[] };
+    const { keys } = await jwksRes.json() as { keys: Record<string, unknown>[] };
     const jwk = keys.find((k: any) => k.kid === header.kid);
     if (!jwk) {
       res.status(401).json({ error: "Apple signing key not found" });

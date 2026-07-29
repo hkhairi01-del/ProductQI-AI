@@ -36,17 +36,19 @@ export default function DashboardScreen() {
   const [selectedCategory, setSelectedCategory] = React.useState('all');
   const [refreshing, setRefreshing] = React.useState(false);
 
-  const { data: statsData, refetch: refetchStats, isFetching: statsFetching } = useDashboardStats();
+  const { data: statsData, refetch: refetchStats, isFetching: statsFetching, isError: statsError } = useDashboardStats();
   const {
     data: trendingData,
     refetch: refetchTrending,
     isFetching: trendingFetching,
     isLoading: trendingLoading,
+    isError: trendingError,
   } = useTrendingProducts('US', selectedCategory);
   const {
     data: picksData,
     refetch: refetchPicks,
     isLoading: picksLoading,
+    isError: picksError,
   } = useDailyPicks();
 
   const onRefresh = useCallback(async () => {
@@ -105,12 +107,17 @@ export default function DashboardScreen() {
 
       {/* Stats Row */}
       <View style={styles.statsRow}>
-        {!stats || statsFetching ? (
+        {statsFetching || (!stats && !statsError) ? (
           <>
             <SkeletonStatCard />
             <SkeletonStatCard />
             <SkeletonStatCard />
           </>
+        ) : statsError || !stats ? (
+          <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
+            <Feather name="wifi-off" size={14} color={colors.destructive} />
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load market stats. Pull to refresh.</Text>
+          </View>
         ) : (
           <>
             <StatCard
@@ -219,6 +226,16 @@ export default function DashboardScreen() {
               </View>
             ))}
           </ScrollView>
+        ) : picksError ? (
+          <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
+            <Feather name="wifi-off" size={14} color={colors.destructive} />
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load today's picks. Pull to refresh.</Text>
+          </View>
+        ) : picks.length === 0 ? (
+          <View style={[styles.picksEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="star" size={22} color={colors.mutedForeground} />
+            <Text style={[styles.picksEmptyText, { color: colors.mutedForeground }]}>No picks available yet. Check back tomorrow.</Text>
+          </View>
         ) : (
           <FlatList
             data={picks.slice(0, 6)}
@@ -272,6 +289,16 @@ export default function DashboardScreen() {
       <View style={styles.section}>
         {isLoading || trendingFetching ? (
           [0, 1, 2].map((i) => <SkeletonProductCard key={i} />)
+        ) : trendingError ? (
+          <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
+            <Feather name="wifi-off" size={14} color={colors.destructive} />
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load trending products. Pull to refresh.</Text>
+          </View>
+        ) : trending.length === 0 ? (
+          <View style={[styles.trendingEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="zap" size={24} color={colors.mutedForeground} />
+            <Text style={[styles.trendingEmptyText, { color: colors.mutedForeground }]}>No trending products found for this category.</Text>
+          </View>
         ) : (
           trending.map((product: Product) => (
             <ProductCard key={product.id} product={product} />
@@ -320,7 +347,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: { fontSize: 16, fontFamily: 'Inter_700Bold' },
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 24, flexWrap: 'wrap' },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+    flex: 1,
+  },
+  errorBannerText: { fontSize: 13, fontFamily: 'Inter_500Medium', flex: 1 },
+  picksEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 16,
+  },
+  picksEmptyText: { fontSize: 13, fontFamily: 'Inter_400Regular', flex: 1 },
+  trendingEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 32,
+  },
+  trendingEmptyText: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   section: { marginBottom: 24 },
   insightsCol: { gap: 10 },
   insightCard: {

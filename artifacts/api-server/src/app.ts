@@ -55,7 +55,7 @@ app.use(
       if (isDev) return callback(null, true);
       // Production: check against known domains
       const allowed = buildAllowedOrigins();
-      if (allowed.length === 0 || allowed.some((a) => origin.startsWith(a))) {
+      if (allowed.length === 0 || allowed.includes(origin)) {
         return callback(null, true);
       }
       callback(new Error(`CORS: origin '${origin}' not allowed`));

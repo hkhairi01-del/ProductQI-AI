@@ -26,7 +26,10 @@ export default function ProfileScreen() {
 
   const handleSignOut = () => {
     if (Platform.OS === 'web') {
-      doSignOut();
+      // eslint-disable-next-line no-alert
+      if (window.confirm('Are you sure you want to sign out?')) {
+        doSignOut();
+      }
       return;
     }
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [

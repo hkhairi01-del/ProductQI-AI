@@ -252,7 +252,10 @@ export default function ProductDetailScreen() {
   };
 
   const handleAskAI = () => {
-    const query = `Analyze the dropshipping product "${product.title}" in the ${product.category} niche. It has an AI score of ${product.aiScore}/100, ${product.profitMarginEst.toFixed(0)}% estimated profit margin, and ${product.growthPercent.toFixed(0)}% growth. Should I sell this? What are the best marketing strategies?`;
+    const margin = typeof product.profitMarginEst === 'number' ? product.profitMarginEst.toFixed(0) : 'N/A';
+    const growth = typeof product.growthPercent === 'number' ? product.growthPercent.toFixed(0) : 'N/A';
+    const score = product.aiScore ?? 'N/A';
+    const query = `Analyze the dropshipping product "${product.title}" in the ${product.category ?? 'general'} niche. It has an AI score of ${score}/100, ${margin}% estimated profit margin, and ${growth}% growth. Should I sell this? What are the best marketing strategies?`;
     setPendingAIQuery(query);
     router.push('/(tabs)/ai');
   };
@@ -260,8 +263,12 @@ export default function ProductDetailScreen() {
   const platformColor = PLATFORM_COLORS[product.platform] ?? colors.accent;
   const imageUri = `https://picsum.photos/seed/${product.id}/800/600`;
 
-  const profitPerUnit = product.price - product.priceMax;
-  const marginPct = product.profitMarginEst;
+  // Use supplier midpoint for a conservative profit estimate; fall back to margin-based calculation
+  const supplierMidpoint = ((product.priceMin ?? 0) + (product.priceMax ?? 0)) / 2;
+  const profitPerUnit = product.price > 0 && supplierMidpoint > 0
+    ? product.price - supplierMidpoint
+    : product.price * ((product.profitMarginEst ?? 0) / 100);
+  const marginPct = product.profitMarginEst ?? 0;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -344,7 +351,7 @@ export default function ProductDetailScreen() {
             <View style={[styles.recError, { backgroundColor: `${colors.destructive}10`, borderColor: `${colors.destructive}33` }]}>
               <Feather name="alert-circle" size={16} color={colors.destructive} />
               <Text style={[styles.recErrorText, { color: colors.destructive }]}>
-                Could not load recommendation. Check your API key.
+                Could not load AI recommendation. Pull down to retry.
               </Text>
             </View>
           ) : rec ? (
@@ -361,12 +368,12 @@ export default function ProductDetailScreen() {
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Performance Metrics</Text>
           </View>
           <View style={styles.metricsGrid}>
-            <MetricCard icon="shopping-cart" label="Monthly Orders" value={fmtNum(product.monthlyOrders)} colors={colors} accent={colors.primary} />
-            <MetricCard icon="dollar-sign" label="Est. Revenue / mo" value={fmt(product.revenueEstimate)} colors={colors} accent={colors.success} />
+            <MetricCard icon="shopping-cart" label="Monthly Orders" value={fmtNum(product.monthlyOrders ?? 0)} colors={colors} accent={colors.primary} />
+            <MetricCard icon="dollar-sign" label="Est. Revenue / mo" value={fmt(product.revenueEstimate ?? 0)} colors={colors} accent={colors.success} />
           </View>
           <View style={[styles.metricsGrid, { marginTop: 10 }]}>
-            <MetricCard icon="trending-up" label="Growth Rate" value={`+${product.growthPercent.toFixed(0)}%`} colors={colors} accent={colors.hot} />
-            <MetricCard icon="percent" label="Profit Margin" value={`${product.profitMarginEst.toFixed(0)}%`} sub="estimated" colors={colors} accent={colors.accent} />
+            <MetricCard icon="trending-up" label="Growth Rate" value={`+${(product.growthPercent ?? 0).toFixed(0)}%`} colors={colors} accent={colors.hot} />
+            <MetricCard icon="percent" label="Profit Margin" value={`${(product.profitMarginEst ?? 0).toFixed(0)}%`} sub="estimated" colors={colors} accent={colors.accent} />
           </View>
         </View>
 
@@ -383,7 +390,7 @@ export default function ProductDetailScreen() {
               <View>
                 <Text style={[styles.trendGrowth, { color: product.trendDirection === 'up' ? colors.success : product.trendDirection === 'down' ? colors.destructive : colors.mutedForeground }]}>
                   {product.trendDirection === 'up' ? '+' : product.trendDirection === 'down' ? '−' : ''}
-                  {product.growthPercent.toFixed(0)}% growth
+                  {(product.growthPercent ?? 0).toFixed(0)}% growth
                 </Text>
                 <Text style={[styles.trendLabel, { color: colors.mutedForeground }]}>7-day trend history</Text>
               </View>
@@ -413,7 +420,7 @@ export default function ProductDetailScreen() {
             </View>
             <View style={styles.trendFooter}>
               <View style={styles.trendStat}>
-                <Text style={[styles.trendStatVal, { color: colors.foreground }]}>{product.trendScore}</Text>
+                <Text style={[styles.trendStatVal, { color: colors.foreground }]}>{product.trendScore ?? 0}</Text>
                 <Text style={[styles.trendStatLabel, { color: colors.mutedForeground }]}>Trend Score</Text>
               </View>
               <View style={[styles.trendDivider, { backgroundColor: colors.border }]} />
@@ -423,7 +430,7 @@ export default function ProductDetailScreen() {
               </View>
               <View style={[styles.trendDivider, { backgroundColor: colors.border }]} />
               <View style={styles.trendStat}>
-                <Text style={[styles.trendStatVal, { color: colors.foreground }]}>{product.shippingDays}d</Text>
+                <Text style={[styles.trendStatVal, { color: colors.foreground }]}>{product.shippingDays ?? '—'}d</Text>
                 <Text style={[styles.trendStatLabel, { color: colors.mutedForeground }]}>Avg Shipping</Text>
               </View>
             </View>
@@ -453,11 +460,11 @@ export default function ProductDetailScreen() {
               <View style={[styles.compDivider, { backgroundColor: colors.border }]} />
               <View style={styles.compStat}>
                 <Text style={[styles.compStatVal, {
-                  color: product.reviewAvg >= 4.5 ? colors.success : product.reviewAvg >= 4.0 ? colors.warning : colors.destructive,
+                  color: (product.reviewAvg ?? 0) >= 4.5 ? colors.success : (product.reviewAvg ?? 0) >= 4.0 ? colors.warning : colors.destructive,
                 }]}>
-                  {product.reviewAvg.toFixed(1)} ★
+                  {(product.reviewAvg ?? 0).toFixed(1)} ★
                 </Text>
-                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>{fmtNum(product.reviewCount)} reviews</Text>
+                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>{fmtNum(product.reviewCount ?? 0)} reviews</Text>
               </View>
             </View>
           </View>
@@ -472,9 +479,9 @@ export default function ProductDetailScreen() {
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Profit Breakdown</Text>
           </View>
           <View style={[styles.profitCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ProfitRow label="Supplier cost (range)" value={`$${product.priceMin.toFixed(2)} – $${product.priceMax.toFixed(2)}`} colors={colors} />
+            <ProfitRow label="Supplier cost (range)" value={`$${(product.priceMin ?? 0).toFixed(2)} – $${(product.priceMax ?? 0).toFixed(2)}`} colors={colors} />
             <View style={[styles.profitDivider, { backgroundColor: colors.border }]} />
-            <ProfitRow label="Selling price" value={`$${product.price.toFixed(2)}`} colors={colors} />
+            <ProfitRow label="Selling price" value={`$${(product.price ?? 0).toFixed(2)}`} colors={colors} />
             <View style={[styles.profitDivider, { backgroundColor: colors.border }]} />
             <ProfitRow label="Est. profit margin" value={`${marginPct.toFixed(0)}%`} accent={colors.success} colors={colors} />
             <View style={[styles.profitDivider, { backgroundColor: colors.border }]} />
@@ -500,7 +507,7 @@ export default function ProductDetailScreen() {
             <DetailRow icon="truck" label="Supplier" value={product.supplierName} colors={colors} />
             <DetailRow icon="globe" label="Origin" value={product.countryOrigin} colors={colors} />
             <DetailRow icon="clock" label="Avg. shipping" value={`${product.shippingDays} days`} colors={colors} />
-            <DetailRow icon="star" label="Rating" value={`${product.reviewAvg.toFixed(1)} / 5 (${fmtNum(product.reviewCount)} reviews)`} colors={colors} isLast />
+            <DetailRow icon="star" label="Rating" value={`${(product.reviewAvg ?? 0).toFixed(1)} / 5 (${fmtNum(product.reviewCount ?? 0)} reviews)`} colors={colors} isLast />
           </View>
         </View>
 

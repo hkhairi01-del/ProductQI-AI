@@ -28,8 +28,8 @@ export default function IntelScreen() {
   const [activeTab, setActiveTab] = useState<'competitors' | 'market'>('competitors');
   const [refreshing, setRefreshing] = useState(false);
 
-  const { data: compData, isLoading: compLoading, refetch: refetchComp } = useCompetitors(selectedCategory);
-  const { data: statsData, isLoading: statsLoading, refetch: refetchStats } = useDashboardStats();
+  const { data: compData, isLoading: compLoading, isError: compError, refetch: refetchComp } = useCompetitors(selectedCategory);
+  const { data: statsData, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDashboardStats();
 
   const competitors = compData?.competitors ?? [];
   const stats = statsData?.stats;
@@ -141,6 +141,13 @@ export default function IntelScreen() {
           <View style={{ marginTop: 12 }}>
             {compLoading ? (
               [0, 1, 2].map((i) => <SkeletonProductCard key={i} />)
+            ) : compError ? (
+              <View style={styles.empty}>
+                <Feather name="wifi-off" size={36} color={colors.destructive} />
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                  Failed to load competitor data. Pull down to retry.
+                </Text>
+              </View>
             ) : competitors.length === 0 ? (
               <View style={styles.empty}>
                 <Feather name="globe" size={36} color={colors.mutedForeground} />
@@ -157,7 +164,20 @@ export default function IntelScreen() {
         </View>
       ) : (
         <View style={styles.section}>
-          {/* Market Overview */}
+          {/* Market Overview — loading/error states */}
+          {statsLoading && (
+            <View>
+              {[0, 1, 2].map((i) => <SkeletonProductCard key={i} />)}
+            </View>
+          )}
+          {statsError && !statsLoading && (
+            <View style={styles.empty}>
+              <Feather name="wifi-off" size={36} color={colors.destructive} />
+              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                Failed to load market data. Pull down to retry.
+              </Text>
+            </View>
+          )}
           {stats && (
             <>
               <SectionHeader title="Market Overview" icon="trending-up" />

@@ -41,7 +41,13 @@ async function authFetch<T>(
       ...(options.headers ?? {}),
     },
   });
-  const body = await res.json() as Record<string, unknown>;
+  // Safely parse JSON — non-JSON bodies (e.g. 502 from proxy) must not crash
+  let body: Record<string, unknown> = {};
+  try {
+    body = await res.json() as Record<string, unknown>;
+  } catch {
+    // Not a JSON body — fall through to error handling below
+  }
   if (!res.ok) {
     throw new Error((body.error as string) ?? `Request failed (${res.status})`);
   }
@@ -53,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore auth state from storage on mount
+  // Restore auth state from storage on mount, then validate the token against the server
   useEffect(() => {
     (async () => {
       try {
@@ -62,8 +68,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(AUTH_USER_KEY),
         ]);
         if (storedToken && storedUser) {
+          // Optimistically set from storage so UI is not blank while we validate
           setToken(storedToken);
           setUser(JSON.parse(storedUser) as AuthUser);
+          // Validate the token is still active — it may have been revoked or expired
+          try {
+            const res = await fetch(`${getBase()}/me`, {
+              headers: { Authorization: `Bearer ${storedToken}` },
+            });
+            if (res.ok) {
+              // Refresh the user object with the latest server data
+              const body = await res.json() as { user: AuthUser };
+              setUser(body.user);
+              await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(body.user));
+            } else if (res.status === 401) {
+              // Token revoked or expired — sign out silently
+              setToken(null);
+              setUser(null);
+              await Promise.all([
+                AsyncStorage.removeItem(AUTH_TOKEN_KEY),
+                AsyncStorage.removeItem(AUTH_USER_KEY),
+              ]);
+            }
+            // For other errors (5xx, network) keep the cached state
+          } catch {
+            // Network error — keep cached state, app still works offline
+          }
         }
       } catch {
         // Ignore storage errors — app works unauthenticated

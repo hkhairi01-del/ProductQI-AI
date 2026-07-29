@@ -39,7 +39,7 @@ export default function DiscoverScreen() {
   const [filters, setFilters] = useState<ProductFilters>(DEFAULT_FILTERS);
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  const { data, isLoading, refetch, isFetching } = useProductSearch(submittedQuery, {
+  const { data, isLoading, refetch, isFetching, isError } = useProductSearch(submittedQuery, {
     ...filters,
     category: selectedCategory,
   });
@@ -104,6 +104,17 @@ export default function DiscoverScreen() {
       return (
         <View style={styles.listContent}>
           {[0, 1, 2].map((i) => <SkeletonProductCard key={i} />)}
+        </View>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.emptyState}>
+          <Feather name="wifi-off" size={40} color={colors.destructive} />
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Failed to load products</Text>
+          <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
+            Check your connection and pull down to retry
+          </Text>
         </View>
       );
     }

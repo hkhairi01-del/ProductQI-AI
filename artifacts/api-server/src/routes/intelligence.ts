@@ -1,6 +1,20 @@
 import { Router } from "express";
 import { logger } from "../lib/logger";
-import { generateJSON, gemini } from "../lib/gemini";
+import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
+
+/** Helper: returns 503 for rate-limit errors, 500 for everything else. */
+function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
+  if (err instanceof GeminiRateLimitError) {
+    logger.warn({ retryAfter: err.retryAfterSeconds }, `${context}: rate limited`);
+    res.status(503).set("Retry-After", String(err.retryAfterSeconds)).json({
+      error: "AI service is temporarily unavailable due to rate limits. Please try again shortly.",
+      retryAfter: err.retryAfterSeconds,
+    });
+  } else {
+    logger.error({ err }, `${context} failed`);
+    res.status(500).json({ error: `Failed to ${context.toLowerCase()}` });
+  }
+}
 
 const router = Router();
 
@@ -87,8 +101,7 @@ Return ONLY valid JSON, no markdown:
 
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to generate product recommendation");
-    res.status(500).json({ error: "Failed to generate recommendation" });
+    handleIntelError(err, res, "generate product recommendation");
   }
 });
 
@@ -97,7 +110,7 @@ router.get("/products/trending", async (req, res) => {
   try {
     const country = String(req.query["country"] ?? "US");
     const category = String(req.query["category"] ?? "all");
-    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
 
     const cacheKey = `trending:${country}:${category}:${limit}`;
     const prompt = `You are a professional ecommerce product intelligence analyst with deep knowledge of AliExpress, Amazon, and TikTok Shop trends in ${CURRENT_YEAR}.
@@ -147,8 +160,7 @@ Return ONLY valid JSON (no markdown, no code blocks, no explanation):
     const data = await generateJSON<{ products: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to get trending products");
-    res.status(500).json({ error: "Failed to generate trending products" });
+    handleIntelError(err, res, "get trending products");
   }
 });
 
@@ -203,8 +215,7 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ picks: unknown[] }>(prompt, cacheKey, 3600);
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to get daily picks");
-    res.status(500).json({ error: "Failed to generate daily picks" });
+    handleIntelError(err, res, "get daily picks");
   }
 });
 
@@ -214,10 +225,10 @@ router.get("/products/search", async (req, res) => {
     const q = String(req.query["q"] ?? "");
     const category = String(req.query["category"] ?? "all");
     const platform = String(req.query["platform"] ?? "all");
-    const minScore = Number(req.query["minScore"] ?? 0);
-    const maxPrice = Number(req.query["maxPrice"] ?? 9999);
-    const minProfit = Number(req.query["minProfit"] ?? 0);
-    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+    const minScore = Math.max(0, parseFloat(String(req.query["minScore"] ?? "0")) || 0);
+    const maxPrice = Math.max(0, parseFloat(String(req.query["maxPrice"] ?? "9999")) || 9999);
+    const minProfit = Math.max(0, parseFloat(String(req.query["minProfit"] ?? "0")) || 0);
+    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
 
     const cacheKey = `search:${q}:${category}:${platform}:${minScore}:${maxPrice}:${minProfit}:${limit}`;
 
@@ -273,8 +284,7 @@ Return ONLY valid JSON:
     );
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to search products");
-    res.status(500).json({ error: "Failed to search products" });
+    handleIntelError(err, res, "search products");
   }
 });
 
@@ -282,7 +292,7 @@ Return ONLY valid JSON:
 router.get("/ads", async (req, res) => {
   try {
     const platform = String(req.query["platform"] ?? "all");
-    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
     const cacheKey = `ads:${platform}:${limit}`;
 
     const prompt = `You are an ad intelligence analyst. Generate ${limit} currently running viral ecommerce ads${platform !== "all" ? ` on ${platform}` : " across Facebook, TikTok, and Instagram"}.
@@ -319,8 +329,7 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ ads: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to get ads");
-    res.status(500).json({ error: "Failed to get ads" });
+    handleIntelError(err, res, "get ads");
   }
 });
 
@@ -328,7 +337,7 @@ Return ONLY valid JSON:
 router.get("/competitors", async (req, res) => {
   try {
     const category = String(req.query["category"] ?? "all");
-    const limit = Math.min(Number(req.query["limit"] ?? 15), 30);
+    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
     const cacheKey = `competitors:${category}:${limit}`;
 
     const prompt = `You are a competitor intelligence analyst for ecommerce. Generate data for ${limit} successful Shopify dropshipping stores${category !== "all" ? ` in the "${category}" niche` : ""}.
@@ -366,8 +375,7 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ competitors: unknown[] }>(prompt, cacheKey, 900);
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to get competitors");
-    res.status(500).json({ error: "Failed to get competitors" });
+    handleIntelError(err, res, "get competitors");
   }
 });
 
@@ -410,8 +418,7 @@ Make marketInsights array have 4 items with real actionable insights for ${CURRE
     }>(prompt, cacheKey, 3600);
     res.json(data);
   } catch (err) {
-    logger.error({ err }, "Failed to get dashboard stats");
-    res.status(500).json({ error: "Failed to get dashboard stats" });
+    handleIntelError(err, res, "get dashboard stats");
   }
 });
 
@@ -429,6 +436,10 @@ router.post("/chat/stream", async (req, res) => {
 
   if (!message?.trim()) {
     res.status(400).json({ error: "message is required" });
+    return;
+  }
+  if (message.length > 4000) {
+    res.status(400).json({ error: "Message too long (max 4000 characters)" });
     return;
   }
 
@@ -462,7 +473,7 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     ];
 
     const stream = gemini.models.generateContentStream({
-      model: "gemini-3.1-flash-lite",
+      model: "gemini-2.0-flash-lite",
       contents,
       config: {
         systemInstruction,
@@ -481,7 +492,11 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     res.end();
   } catch (err) {
     logger.error({ err }, "Chat stream error");
-    res.write(`data: ${JSON.stringify({ error: "AI service error", done: true })}\n\n`);
+    const isRateLimit = err instanceof GeminiRateLimitError;
+    const errorMsg = isRateLimit
+      ? "AI service is temporarily unavailable due to rate limits. Please try again shortly."
+      : "AI service error";
+    res.write(`data: ${JSON.stringify({ error: errorMsg, done: true })}\n\n`);
     res.end();
   }
 });

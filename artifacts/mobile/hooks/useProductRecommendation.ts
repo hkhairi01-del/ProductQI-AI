@@ -11,9 +11,10 @@ export interface ProductRecommendation {
   keyRisks: string[];
 }
 
-export function useProductRecommendation(product: Product) {
+export function useProductRecommendation(product: Partial<Product>) {
   return useQuery({
     queryKey: ['recommendation', product.id],
+    enabled: !!product.id,
     queryFn: async (): Promise<ProductRecommendation> => {
       const res = await fetch(`${getBase()}/products/recommendation`, {
         method: 'POST',
