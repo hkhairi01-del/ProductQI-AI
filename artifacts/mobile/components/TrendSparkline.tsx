@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useColors } from '@/hooks/useColors';
@@ -42,7 +42,8 @@ function buildFill(xs: number[], ys: number[], height: number): string {
 export function TrendSparkline({ data, width = 80, height = 32, color, showFill = true }: Props) {
   const colors = useColors();
   const lineColor = color ?? colors.chartLine;
-  const gradId = `grad-${Math.random().toString(36).slice(2)}`;
+  const uid = useId();
+  const gradId = `grad-${uid.replace(/:/g, '')}`;
 
   if (!data || data.length < 2) return <View style={{ width, height }} />;
 

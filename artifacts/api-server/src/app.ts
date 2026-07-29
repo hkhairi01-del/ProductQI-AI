@@ -6,6 +6,23 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 
+const isDev = process.env.NODE_ENV !== "production";
+
+function buildAllowedOrigins(): string[] {
+  const origins: string[] = [];
+  if (process.env.APP_URL) origins.push(process.env.APP_URL);
+  if (process.env.REPLIT_DOMAINS) {
+    for (const d of process.env.REPLIT_DOMAINS.split(",")) {
+      const trimmed = d.trim();
+      if (trimmed) origins.push(`https://${trimmed}`);
+    }
+  }
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    origins.push(`https://${process.env.REPLIT_DEV_DOMAIN}`);
+  }
+  return origins;
+}
+
 app.use(
   pinoHttp({
     logger,
@@ -25,7 +42,23 @@ app.use(
     },
   }),
 );
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // No origin = native mobile client, curl, server-to-server — allow
+      if (!origin) return callback(null, true);
+      // Development: allow all browser origins
+      if (isDev) return callback(null, true);
+      // Production: check against known domains
+      const allowed = buildAllowedOrigins();
+      if (allowed.length === 0 || allowed.some((a) => origin.startsWith(a))) {
+        return callback(null, true);
+      }
+      callback(new Error(`CORS: origin '${origin}' not allowed`));
+    },
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -42,6 +42,13 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [local, setLocal] = useState<ProductFilters>(filters);
+
+  // Sync local state every time the sheet opens so stale selections aren't shown
+  useEffect(() => {
+    if (visible) {
+      setLocal(filters);
+    }
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = () => {
     onApply(local);

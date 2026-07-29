@@ -1,0 +1,4 @@
+- [API server runtime deps](api-server-deps.md) — bcryptjs must be in dependencies (not just used); missing it crashes the build.
+- [Auth middleware pattern](auth-middleware.md) — requireAuth wraps DB query in try-catch; auth routes use token from Authorization Bearer header, no JWT/cookies.
+- [CORS config](cors-config.md) — open in dev, origin-restricted in production using REPLIT_DOMAINS/APP_URL env vars.
+- [OAuth audience checks](oauth-audience.md) — Google/Apple OAuth audience validated against GOOGLE_CLIENT_ID/APPLE_CLIENT_ID if set; gracefully skipped when env vars absent.
