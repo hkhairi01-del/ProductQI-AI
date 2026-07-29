@@ -17,6 +17,9 @@ interface AppContextValue {
   activeFilters: ProductFilters;
   setActiveFilters: (filters: ProductFilters) => void;
   resetFilters: () => void;
+
+  pendingAIQuery: string | null;
+  setPendingAIQuery: (query: string | null) => void;
 }
 
 const DEFAULT_FILTERS: ProductFilters = {
@@ -39,6 +42,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [savedProductIds, setSavedProductIds] = useState<Set<string>>(new Set());
   const [trackedCompetitorIds, setTrackedCompetitorIds] = useState<Set<string>>(new Set());
   const [activeFilters, setActiveFiltersState] = useState<ProductFilters>(DEFAULT_FILTERS);
+  const [pendingAIQuery, setPendingAIQuery] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -129,6 +133,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activeFilters,
         setActiveFilters,
         resetFilters,
+        pendingAIQuery,
+        setPendingAIQuery,
       }}
     >
       {children}

@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useColors } from '@/hooks/useColors';
 import { useAIChat } from '@/hooks/useAIChat';
+import { useApp } from '@/context/AppContext';
 import type { ChatMessage } from '@/types';
 
 const QUICK_PROMPTS = [
@@ -68,11 +70,22 @@ export default function AIScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { messages, isStreaming, error, sendMessage, clearMessages } = useAIChat();
+  const { pendingAIQuery, setPendingAIQuery } = useApp();
   const [input, setInput] = useState('');
   const listRef = useRef<FlatList>(null);
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  // Auto-send any pending query that arrived from product detail
+  useFocusEffect(
+    React.useCallback(() => {
+      if (pendingAIQuery && !isStreaming) {
+        setPendingAIQuery(null);
+        sendMessage(pendingAIQuery);
+      }
+    }, [pendingAIQuery, isStreaming, sendMessage, setPendingAIQuery])
+  );
 
   const handleSend = () => {
     const text = input.trim();

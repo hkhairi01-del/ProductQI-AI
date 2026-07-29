@@ -6,6 +6,92 @@ const router = Router();
 
 const CURRENT_YEAR = new Date().getFullYear();
 
+// ─── AI Product Recommendation ────────────────────────────────────────────────
+router.post("/products/recommendation", async (req, res) => {
+  try {
+    const p = req.body as {
+      id?: string;
+      title?: string;
+      category?: string;
+      platform?: string;
+      aiScore?: number;
+      trendScore?: number;
+      saturationScore?: number;
+      growthPercent?: number;
+      profitMarginEst?: number;
+      competitorCount?: number;
+      saturationLevel?: string;
+      trendDirection?: string;
+      price?: number;
+      priceMin?: number;
+      priceMax?: number;
+      monthlyOrders?: number;
+      revenueEstimate?: number;
+      reviewAvg?: number;
+      reviewCount?: number;
+    };
+
+    if (!p.title || !p.id) {
+      res.status(400).json({ error: "id and title are required" });
+      return;
+    }
+
+    const cacheKey = `recommendation:${p.id}`;
+
+    const prompt = `You are a professional dropshipping product analyst. Analyze this product and give a clear, data-driven verdict.
+
+Product: ${p.title}
+Category: ${p.category ?? "Unknown"}
+Platform: ${p.platform ?? "Unknown"}
+AI Score: ${p.aiScore ?? 0}/100
+Trend Score: ${p.trendScore ?? 0}/100
+Saturation Score: ${p.saturationScore ?? 0}/100 (lower = less saturated market)
+Saturation Level: ${p.saturationLevel ?? "unknown"}
+Growth Rate: +${p.growthPercent ?? 0}%
+Trend Direction: ${p.trendDirection ?? "stable"}
+Monthly Orders: ${p.monthlyOrders ?? 0}
+Revenue Estimate: $${p.revenueEstimate ?? 0}/month
+Profit Margin Estimate: ${p.profitMarginEst ?? 0}%
+Competitor Count: ${p.competitorCount ?? 0} known stores
+Selling Price: $${p.price ?? 0}
+Supplier Price Range: $${p.priceMin ?? 0} - $${p.priceMax ?? 0}
+Customer Reviews: ${p.reviewCount ?? 0} reviews, avg ${p.reviewAvg ?? 0}/5
+
+Based on this data, provide:
+1. A verdict: "sell" (strong opportunity, act now), "watch" (monitor but wait), or "avoid" (poor metrics or over-saturated)
+2. A confidence score 0-100 for your verdict
+3. 3-4 specific, data-backed reasons for your verdict
+4. A concise 2-3 sentence market analysis
+5. 2 key risks to be aware of
+
+Return ONLY valid JSON, no markdown:
+{
+  "verdict": "sell",
+  "confidence": 85,
+  "reasons": [
+    "Specific reason referencing actual metric values",
+    "Another specific data-backed reason",
+    "Third supporting point"
+  ],
+  "analysis": "2-3 sentence analysis of why this is or isn't a strong dropshipping opportunity right now.",
+  "keyRisks": ["Risk with specific detail", "Second risk with context"]
+}`;
+
+    const data = await generateJSON<{
+      verdict: "sell" | "watch" | "avoid";
+      confidence: number;
+      reasons: string[];
+      analysis: string;
+      keyRisks: string[];
+    }>(prompt, cacheKey, 3600);
+
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to generate product recommendation");
+    res.status(500).json({ error: "Failed to generate recommendation" });
+  }
+});
+
 // ─── Trending Products ────────────────────────────────────────────────────────
 router.get("/products/trending", async (req, res) => {
   try {

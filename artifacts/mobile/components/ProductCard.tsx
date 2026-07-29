@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { AIScoreBadge } from './AIScoreBadge';
 import { TrendSparkline } from './TrendSparkline';
@@ -50,6 +51,7 @@ interface Props {
 
 export function ProductCard({ product, onPress, style, variant = 'default' }: Props) {
   const colors = useColors();
+  const router = useRouter();
   const { isProductSaved, saveProduct, unsaveProduct } = useApp();
   const saved = isProductSaved(product.id);
 
@@ -64,13 +66,24 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
     }
   };
 
+  const handlePress = () => {
+    if (onPress) {
+      onPress(product);
+    } else {
+      router.push({
+        pathname: '/product/[id]',
+        params: { id: product.id, data: JSON.stringify(product) },
+      });
+    }
+  };
+
   const imageUri = `https://picsum.photos/seed/${product.id}/400/400`;
 
   if (variant === 'compact') {
     return (
       <TouchableOpacity
         style={[styles.compact, { backgroundColor: colors.card, borderColor: colors.border }, style]}
-        onPress={() => onPress?.(product)}
+        onPress={handlePress}
         activeOpacity={0.8}
       >
         <Image source={{ uri: imageUri }} style={styles.compactImage} />
@@ -95,7 +108,7 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, style]}
-      onPress={() => onPress?.(product)}
+      onPress={handlePress}
       activeOpacity={0.85}
     >
       {/* Header Row */}
