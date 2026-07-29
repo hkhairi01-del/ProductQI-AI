@@ -1,0 +1,403 @@
+import { Router } from "express";
+import { logger } from "../lib/logger";
+import { generateJSON, gemini } from "../lib/gemini";
+
+const router = Router();
+
+const CURRENT_YEAR = new Date().getFullYear();
+
+// ─── Trending Products ────────────────────────────────────────────────────────
+router.get("/products/trending", async (req, res) => {
+  try {
+    const country = String(req.query["country"] ?? "US");
+    const category = String(req.query["category"] ?? "all");
+    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+
+    const cacheKey = `trending:${country}:${category}:${limit}`;
+    const prompt = `You are a professional ecommerce product intelligence analyst with deep knowledge of AliExpress, Amazon, and TikTok Shop trends in ${CURRENT_YEAR}.
+
+Generate a JSON object with ${limit} currently trending dropshipping products for the ${country} market${category !== "all" ? ` in the "${category}" category` : ""}.
+
+Use REAL product categories you know are trending: LED strip lights, portable blenders, posture correctors, magnetic phone holders, acupressure mats, pet grooming tools, mini projectors, smart water bottles, resistance bands, face massagers, kitchen gadgets, etc.
+
+Vary the AI scores realistically — not everything is a winner. Include some at 45, 60, 75, 88, 92.
+
+Return ONLY valid JSON (no markdown, no code blocks, no explanation):
+{
+  "products": [
+    {
+      "id": "unique-slug-string",
+      "title": "Full Product Name",
+      "description": "2-3 sentence description of what the product is and why it sells well.",
+      "category": "Category Name",
+      "platform": "aliexpress",
+      "price": 29.99,
+      "priceMin": 3.50,
+      "priceMax": 45.00,
+      "aiScore": 85,
+      "trendScore": 88,
+      "saturationScore": 30,
+      "growthPercent": 145.5,
+      "monthlyOrders": 15420,
+      "totalOrders": 185000,
+      "revenueEstimate": 461580,
+      "profitMarginEst": 67.5,
+      "competitorCount": 45,
+      "reviewCount": 8540,
+      "reviewAvg": 4.6,
+      "shippingDays": 7,
+      "countryOrigin": "CN",
+      "isHot": true,
+      "isTrending": true,
+      "tags": ["viral", "tiktok", "home"],
+      "supplierName": "TopShine Electronics Co.",
+      "trendDirection": "up",
+      "saturationLevel": "low",
+      "trendHistory": [45, 52, 61, 70, 82, 91, 104]
+    }
+  ]
+}`;
+
+    const data = await generateJSON<{ products: unknown[] }>(prompt, cacheKey, 600);
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to get trending products");
+    res.status(500).json({ error: "Failed to generate trending products" });
+  }
+});
+
+// ─── Daily AI Picks ───────────────────────────────────────────────────────────
+router.get("/products/daily-picks", async (req, res) => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const cacheKey = `daily-picks:${today}`;
+
+    const prompt = `You are a product intelligence AI. Today is ${today}.
+
+Generate a JSON object with 6 hand-picked "Daily AI Picks" — products with extremely high potential that a dropshipper should act on TODAY. These are urgent opportunities based on early trend signals.
+
+Focus on products that are: newly viral on TikTok, seasonal opportunity windows, unusually low competition with high demand, or emerging trends before saturation.
+
+Return ONLY valid JSON:
+{
+  "picks": [
+    {
+      "id": "unique-slug",
+      "title": "Product Name",
+      "description": "Why this is today's pick — specific, urgent reason.",
+      "category": "Category",
+      "platform": "aliexpress|amazon|tiktok",
+      "price": 24.99,
+      "priceMin": 2.50,
+      "priceMax": 35.00,
+      "aiScore": 91,
+      "trendScore": 95,
+      "saturationScore": 15,
+      "growthPercent": 230.0,
+      "monthlyOrders": 22000,
+      "revenueEstimate": 550000,
+      "profitMarginEst": 72.0,
+      "competitorCount": 8,
+      "reviewCount": 1200,
+      "reviewAvg": 4.8,
+      "shippingDays": 5,
+      "countryOrigin": "CN",
+      "isHot": true,
+      "isTrending": true,
+      "tags": ["urgent", "low-competition"],
+      "supplierName": "Supplier Name",
+      "trendDirection": "up",
+      "saturationLevel": "low",
+      "trendHistory": [20, 35, 55, 80, 110, 155, 230],
+      "pickReason": "One sentence urgent reason why today specifically"
+    }
+  ]
+}`;
+
+    const data = await generateJSON<{ picks: unknown[] }>(prompt, cacheKey, 3600);
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to get daily picks");
+    res.status(500).json({ error: "Failed to generate daily picks" });
+  }
+});
+
+// ─── Product Search ───────────────────────────────────────────────────────────
+router.get("/products/search", async (req, res) => {
+  try {
+    const q = String(req.query["q"] ?? "");
+    const category = String(req.query["category"] ?? "all");
+    const platform = String(req.query["platform"] ?? "all");
+    const minScore = Number(req.query["minScore"] ?? 0);
+    const maxPrice = Number(req.query["maxPrice"] ?? 9999);
+    const minProfit = Number(req.query["minProfit"] ?? 0);
+    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+
+    const cacheKey = `search:${q}:${category}:${platform}:${minScore}:${maxPrice}:${minProfit}:${limit}`;
+
+    const prompt = `You are a product intelligence AI. A dropshipper is searching for ecommerce products.
+
+Search query: "${q || "trending products"}"
+Filters: category="${category}", platform="${platform}", minAiScore=${minScore}, maxPrice=${maxPrice}, minProfitMargin=${minProfit}%
+
+Generate ${limit} relevant products matching these criteria. Use your real knowledge of ecommerce trends.
+
+Return ONLY valid JSON:
+{
+  "products": [
+    {
+      "id": "unique-slug",
+      "title": "Product Name",
+      "description": "2-3 sentence product description.",
+      "category": "Category",
+      "platform": "${platform !== "all" ? platform : "aliexpress|amazon|shopify|tiktok"}",
+      "price": 29.99,
+      "priceMin": 3.00,
+      "priceMax": 40.00,
+      "aiScore": 82,
+      "trendScore": 80,
+      "saturationScore": 35,
+      "growthPercent": 120.0,
+      "monthlyOrders": 12000,
+      "totalOrders": 144000,
+      "revenueEstimate": 360000,
+      "profitMarginEst": 65.0,
+      "competitorCount": 55,
+      "reviewCount": 6200,
+      "reviewAvg": 4.5,
+      "shippingDays": 8,
+      "countryOrigin": "CN",
+      "isHot": false,
+      "isTrending": true,
+      "tags": ["home", "lifestyle"],
+      "supplierName": "Quality Source Ltd.",
+      "trendDirection": "up",
+      "saturationLevel": "medium",
+      "trendHistory": [60, 65, 72, 78, 85, 90, 96]
+    }
+  ],
+  "total": ${limit},
+  "query": "${q}"
+}`;
+
+    const data = await generateJSON<{ products: unknown[]; total: number; query: string }>(
+      prompt,
+      cacheKey,
+      300
+    );
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to search products");
+    res.status(500).json({ error: "Failed to search products" });
+  }
+});
+
+// ─── Trending Ads ─────────────────────────────────────────────────────────────
+router.get("/ads", async (req, res) => {
+  try {
+    const platform = String(req.query["platform"] ?? "all");
+    const limit = Math.min(Number(req.query["limit"] ?? 20), 40);
+    const cacheKey = `ads:${platform}:${limit}`;
+
+    const prompt = `You are an ad intelligence analyst. Generate ${limit} currently running viral ecommerce ads${platform !== "all" ? ` on ${platform}` : " across Facebook, TikTok, and Instagram"}.
+
+These should be REAL ad types you know advertisers run for dropshipping products in ${CURRENT_YEAR}: beauty gadgets, home products, fitness tools, pet products, etc.
+
+Return ONLY valid JSON:
+{
+  "ads": [
+    {
+      "id": "ad-unique-slug",
+      "platform": "facebook|tiktok|instagram",
+      "advertiserName": "Store Name",
+      "advertiserDomain": "storename.com",
+      "adType": "video|image|carousel",
+      "headline": "Ad headline text",
+      "bodyText": "2-3 sentence ad copy that would be used.",
+      "estimatedSpend": 45000,
+      "likesCount": 12500,
+      "sharesCount": 3200,
+      "commentsCount": 890,
+      "runningDays": 28,
+      "isStillRunning": true,
+      "targetCountries": ["US", "CA", "AU"],
+      "category": "Category",
+      "engagementRate": 0.085,
+      "productTitle": "The product being advertised",
+      "ctaText": "Shop Now|Learn More|Buy Now",
+      "estimatedConversions": 1240
+    }
+  ]
+}`;
+
+    const data = await generateJSON<{ ads: unknown[] }>(prompt, cacheKey, 600);
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to get ads");
+    res.status(500).json({ error: "Failed to get ads" });
+  }
+});
+
+// ─── Top Competitors ──────────────────────────────────────────────────────────
+router.get("/competitors", async (req, res) => {
+  try {
+    const category = String(req.query["category"] ?? "all");
+    const limit = Math.min(Number(req.query["limit"] ?? 15), 30);
+    const cacheKey = `competitors:${category}:${limit}`;
+
+    const prompt = `You are a competitor intelligence analyst for ecommerce. Generate data for ${limit} successful Shopify dropshipping stores${category !== "all" ? ` in the "${category}" niche` : ""}.
+
+These should represent realistic Shopify stores with realistic traffic and revenue numbers.
+
+Return ONLY valid JSON:
+{
+  "competitors": [
+    {
+      "id": "store-slug",
+      "name": "Store Name",
+      "domain": "storename.com",
+      "monthlyTrafficEst": 185000,
+      "monthlyRevenueEst": 280000,
+      "productCount": 124,
+      "trafficGrowth30d": 23.5,
+      "revenueGrowth30d": 18.2,
+      "topCategories": ["Home & Living", "Gadgets"],
+      "shopifyTheme": "Dawn|Debut|Sense|Impact",
+      "country": "US",
+      "trackingPixels": {
+        "facebook": true,
+        "tiktok": true,
+        "google": true
+      },
+      "techStack": ["Klaviyo", "ReConvert", "Loox", "PageFly"],
+      "avgProductPrice": 34.99,
+      "bestSellerTitle": "Their top product name",
+      "adSpendEst": 35000
+    }
+  ]
+}`;
+
+    const data = await generateJSON<{ competitors: unknown[] }>(prompt, cacheKey, 900);
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to get competitors");
+    res.status(500).json({ error: "Failed to get competitors" });
+  }
+});
+
+// ─── Dashboard Stats ──────────────────────────────────────────────────────────
+router.get("/dashboard-stats", async (req, res) => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const cacheKey = `dashboard-stats:${today}`;
+
+    const prompt = `Generate realistic ecommerce product intelligence platform dashboard statistics for ${today}.
+
+Return ONLY valid JSON:
+{
+  "stats": {
+    "productsTracked": 2847420,
+    "trendingToday": 1842,
+    "newOpportunities": 234,
+    "avgProfitMargin": 64.5,
+    "hotCategories": ["Home & Kitchen", "Beauty", "Pet Supplies", "Fitness", "Tech Gadgets"],
+    "totalAdsTracked": 847200,
+    "activeStores": 124800,
+    "marketGrowthPct": 12.4
+  },
+  "marketInsights": [
+    {
+      "title": "Insight title",
+      "description": "1-2 sentence market insight relevant to dropshippers right now.",
+      "trend": "up|down|neutral",
+      "category": "Category",
+      "urgency": "high|medium|low"
+    }
+  ]
+}
+
+Make marketInsights array have 4 items with real actionable insights for ${CURRENT_YEAR}.`;
+
+    const data = await generateJSON<{
+      stats: Record<string, unknown>;
+      marketInsights: unknown[];
+    }>(prompt, cacheKey, 3600);
+    res.json(data);
+  } catch (err) {
+    logger.error({ err }, "Failed to get dashboard stats");
+    res.status(500).json({ error: "Failed to get dashboard stats" });
+  }
+});
+
+// ─── AI Chat (SSE Streaming) ──────────────────────────────────────────────────
+router.post("/chat/stream", async (req, res) => {
+  if (!gemini) {
+    res.status(503).json({ error: "GEMINI_API_KEY not configured" });
+    return;
+  }
+
+  const { message, history = [] } = req.body as {
+    message: string;
+    history: { role: string; content: string }[];
+  };
+
+  if (!message?.trim()) {
+    res.status(400).json({ error: "message is required" });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+
+  try {
+    const systemInstruction = `You are ProductIntel AI, a world-class ecommerce product research analyst and dropshipping expert.
+
+You have deep expertise in:
+- Finding winning products on AliExpress, Amazon, and TikTok Shop
+- Analyzing ad performance on Facebook, TikTok, and Instagram
+- Shopify store analysis and competitor research
+- Identifying trending products before they saturate
+- Calculating profit margins, ROAS, and LTV
+- Supplier evaluation and sourcing strategies
+- Seasonal product timing and demand forecasting
+
+You provide specific, data-driven analysis. When asked about products, give realistic estimated metrics (orders, revenue, margins). When asked about trends, reference real market patterns you know.
+
+Be concise but thorough. Use line breaks for readability. Do not use emojis. Do not use markdown headers.`;
+
+    const contents = [
+      ...history.slice(-10).map((m) => ({
+        role: (m.role === "assistant" ? "model" : "user") as "user" | "model",
+        parts: [{ text: m.content }],
+      })),
+      { role: "user" as const, parts: [{ text: message }] },
+    ];
+
+    const stream = gemini.models.generateContentStream({
+      model: "gemini-2.5-flash",
+      contents,
+      config: {
+        systemInstruction,
+        maxOutputTokens: 8192,
+      },
+    });
+
+    for await (const chunk of await stream) {
+      const text = chunk.text;
+      if (text) {
+        res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+      }
+    }
+
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
+  } catch (err) {
+    logger.error({ err }, "Chat stream error");
+    res.write(`data: ${JSON.stringify({ error: "AI service error", done: true })}\n\n`);
+    res.end();
+  }
+});
+
+export default router;

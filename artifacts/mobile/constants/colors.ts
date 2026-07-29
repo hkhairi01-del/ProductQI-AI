@@ -1,59 +1,109 @@
 /**
- * Semantic design tokens for the mobile app.
- *
- * These tokens mirror the naming conventions used in web artifacts (index.css)
- * so that multi-artifact projects share a cohesive visual identity.
- *
- * Replace the placeholder values below with values that match the project's
- * brand. If a sibling web artifact exists, read its index.css and convert the
- * HSL values to hex so both artifacts use the same palette.
- *
- * To add dark mode, add a `dark` key with the same token names.
- * The useColors() hook will automatically pick it up.
+ * ProductIntel AI — Design Tokens
+ * Dark-first premium palette. Bloomberg Terminal meets Coinbase.
  */
 
 const colors = {
-  light: {
-    // Legacy aliases (kept for backward compatibility)
-    text: '#0a0a0a',
-    tint: '#2f95dc',
+  dark: {
+    text: '#FFFFFF',
+    tint: '#00D4AA',
 
-    // Core surfaces
-    background: '#ffffff',
-    foreground: '#0a0a0a',
+    background: '#0A0B0F',
+    foreground: '#FFFFFF',
 
-    // Cards / elevated surfaces
-    card: '#f9f9f9',
-    cardForeground: '#0a0a0a',
+    card: '#131620',
+    cardForeground: '#FFFFFF',
+    cardElevated: '#1A1D2B',
 
-    // Primary action color (buttons, links, active states)
-    primary: '#2f95dc',
-    primaryForeground: '#ffffff',
+    primary: '#00D4AA',
+    primaryForeground: '#0A0B0F',
 
-    // Secondary / less-emphasis interactive surfaces
-    secondary: '#f0f0f0',
-    secondaryForeground: '#1a1a1a',
+    secondary: '#1A1D2B',
+    secondaryForeground: '#FFFFFF',
 
-    // Muted / subdued elements (dividers, timestamps, placeholders)
-    muted: '#f0f0f0',
-    mutedForeground: '#737373',
+    muted: '#1A1D2B',
+    mutedForeground: '#8892A4',
 
-    // Accent highlights (badges, selected items, focus rings)
-    accent: '#f0f0f0',
-    accentForeground: '#1a1a1a',
+    accent: '#5B7FFF',
+    accentForeground: '#FFFFFF',
 
-    // Destructive actions (delete, error states)
-    destructive: '#ef4444',
-    destructiveForeground: '#ffffff',
+    destructive: '#FF4757',
+    destructiveForeground: '#FFFFFF',
 
-    // Borders and input outlines
-    border: '#e5e5e5',
-    input: '#e5e5e5',
+    border: '#1E2235',
+    input: '#1A1D2B',
+
+    // Platform-specific
+    hot: '#FF6B35',
+    hotForeground: '#FFFFFF',
+    warning: '#FFB800',
+    warningForeground: '#0A0B0F',
+    success: '#00D4AA',
+    successForeground: '#0A0B0F',
+    info: '#5B7FFF',
+    infoForeground: '#FFFFFF',
+
+    // Score colors
+    scoreHigh: '#00D4AA',
+    scoreMid: '#5B7FFF',
+    scoreLow: '#FFB800',
+    scoreNone: '#8892A4',
+
+    // Chart
+    chartLine: '#00D4AA',
+    chartFill: '#00D4AA',
+    chartGrid: '#1E2235',
   },
 
-  // Border radius (in px). Sync from the sibling web artifact's --radius
-  // CSS variable. This value applies to cards, buttons, inputs, and modals.
-  radius: 8,
+  light: {
+    text: '#0A0B0F',
+    tint: '#00B899',
+
+    background: '#F2F5FB',
+    foreground: '#0A0B0F',
+
+    card: '#FFFFFF',
+    cardForeground: '#0A0B0F',
+    cardElevated: '#F8FAFF',
+
+    primary: '#00B899',
+    primaryForeground: '#FFFFFF',
+
+    secondary: '#EDF0F7',
+    secondaryForeground: '#0A0B0F',
+
+    muted: '#EDF0F7',
+    mutedForeground: '#6B7280',
+
+    accent: '#4266E8',
+    accentForeground: '#FFFFFF',
+
+    destructive: '#EF4444',
+    destructiveForeground: '#FFFFFF',
+
+    border: '#E0E4EF',
+    input: '#EDF0F7',
+
+    hot: '#E85D2B',
+    hotForeground: '#FFFFFF',
+    warning: '#D97706',
+    warningForeground: '#FFFFFF',
+    success: '#00B899',
+    successForeground: '#FFFFFF',
+    info: '#4266E8',
+    infoForeground: '#FFFFFF',
+
+    scoreHigh: '#00B899',
+    scoreMid: '#4266E8',
+    scoreLow: '#D97706',
+    scoreNone: '#6B7280',
+
+    chartLine: '#00B899',
+    chartFill: '#00B899',
+    chartGrid: '#E0E4EF',
+  },
+
+  radius: 12,
 };
 
 export default colors;

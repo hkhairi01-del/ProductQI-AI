@@ -1,0 +1,212 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  RefreshControl,
+  TouchableOpacity,
+  Platform,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
+import { useAds } from '@/hooks/useAds';
+import { AdCard } from '@/components/AdCard';
+import { SkeletonProductCard } from '@/components/SkeletonCard';
+import type { Ad } from '@/types';
+
+type Platform_Filter = 'all' | 'facebook' | 'tiktok' | 'instagram';
+
+const PLATFORM_TABS: { value: Platform_Filter; label: string; icon: string; color: string }[] = [
+  { value: 'all', label: 'All', icon: 'grid', color: '#8892A4' },
+  { value: 'facebook', label: 'Facebook', icon: 'facebook', color: '#1877F2' },
+  { value: 'tiktok', label: 'TikTok', icon: 'music', color: '#010101' },
+  { value: 'instagram', label: 'Instagram', icon: 'instagram', color: '#E1306C' },
+];
+
+export default function AdsScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [platform, setPlatform] = useState<Platform_Filter>('all');
+
+  const { data, isLoading, isFetching, refetch } = useAds(platform);
+  const ads = data?.ads ?? [];
+  const topInset = Platform.OS === 'web' ? 67 : insets.top;
+
+  const renderHeader = () => (
+    <View style={[styles.header, { paddingTop: topInset + 8 }]}>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: colors.foreground }]}>Ads Intelligence</Text>
+        <View style={[styles.liveBadge, { backgroundColor: `${colors.hot}22` }]}>
+          <View style={[styles.liveDot, { backgroundColor: colors.hot }]} />
+          <Text style={[styles.liveText, { color: colors.hot }]}>LIVE</Text>
+        </View>
+      </View>
+      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+        Tracking {ads.length > 0 ? `${ads.length}+` : 'thousands of'} active ads across platforms
+      </Text>
+
+      {/* Platform Tabs */}
+      <View style={[styles.platformTabs, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+        {PLATFORM_TABS.map((tab) => (
+          <TouchableOpacity
+            key={tab.value}
+            style={[
+              styles.platformTab,
+              {
+                backgroundColor:
+                  platform === tab.value ? colors.card : 'transparent',
+              },
+            ]}
+            onPress={() => setPlatform(tab.value)}
+            activeOpacity={0.8}
+          >
+            <Feather
+              name={tab.icon as never}
+              size={14}
+              color={platform === tab.value ? (tab.value === 'all' ? colors.primary : tab.color) : colors.mutedForeground}
+            />
+            <Text
+              style={[
+                styles.tabLabel,
+                {
+                  color:
+                    platform === tab.value
+                      ? tab.value === 'all'
+                        ? colors.primary
+                        : tab.color
+                      : colors.mutedForeground,
+                },
+              ]}
+            >
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Stats Row */}
+      {ads.length > 0 && !isLoading && (
+        <View style={styles.adStatsRow}>
+          <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.adStatValue, { color: colors.foreground }]}>
+              {ads.filter((a: Ad) => a.isStillRunning).length}
+            </Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Running</Text>
+          </View>
+          <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.adStatValue, { color: colors.foreground }]}>
+              {ads.filter((a: Ad) => a.adType === 'video').length}
+            </Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Videos</Text>
+          </View>
+          <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.adStatValue, { color: colors.foreground }]}>
+              ${(ads.reduce((s: number, a: Ad) => s + a.estimatedSpend, 0) / 1000).toFixed(0)}K
+            </Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Est. Spend</Text>
+          </View>
+          <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.adStatValue, { color: colors.foreground }]}>
+              {Math.round(ads.reduce((s: number, a: Ad) => s + a.runningDays, 0) / Math.max(ads.length, 1))}d
+            </Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Avg Duration</Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  const renderEmpty = () => {
+    if (isLoading || isFetching) {
+      return (
+        <>
+          {[0, 1, 2].map((i) => (
+            <SkeletonProductCard key={i} />
+          ))}
+        </>
+      );
+    }
+    return (
+      <View style={styles.empty}>
+        <Feather name="play-circle" size={40} color={colors.mutedForeground} />
+        <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No ads found</Text>
+        <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
+          Try a different platform or pull to refresh
+        </Text>
+      </View>
+    );
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={isLoading || isFetching ? [] : ads}
+        keyExtractor={(item: Ad) => item.id}
+        renderItem={({ item }) => <AdCard ad={item} />}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching && !isLoading}
+            onRefresh={refetch}
+            tintColor={colors.primary}
+          />
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  list: { paddingHorizontal: 16, paddingBottom: 100 },
+  header: { marginBottom: 16, gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { fontSize: 28, fontFamily: 'Inter_700Bold' },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  liveText: { fontSize: 10, fontFamily: 'Inter_700Bold', letterSpacing: 0.5 },
+  subtitle: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  platformTabs: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+  },
+  platformTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  tabLabel: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  adStatsRow: { flexDirection: 'row', gap: 8 },
+  adStat: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 3,
+  },
+  adStatValue: { fontSize: 16, fontFamily: 'Inter_700Bold' },
+  adStatLabel: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  empty: { alignItems: 'center', paddingTop: 60, gap: 12 },
+  emptyTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
+  emptyDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', paddingHorizontal: 40 },
+});
