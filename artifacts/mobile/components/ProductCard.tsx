@@ -12,6 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { AIScoreBadge } from './AIScoreBadge';
+import { AIDisclaimerNote } from './AIDisclaimerNote';
 import { TrendSparkline } from './TrendSparkline';
 import { useApp } from '@/context/AppContext';
 import type { Product } from '@/types';
@@ -93,10 +94,10 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
           </Text>
           <View style={styles.compactMeta}>
             <Text style={[styles.compactPrice, { color: colors.primary }]}>
-              ${product.price.toFixed(2)}
+              ${(product.price ?? 0).toFixed(2)}
             </Text>
             <Text style={[styles.compactGrowth, { color: colors.success }]}>
-              +{product.growthPercent.toFixed(0)}%
+              +{(product.growthPercent ?? 0).toFixed(0)}%
             </Text>
           </View>
         </View>
@@ -142,10 +143,10 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
 
           <View style={styles.priceRow}>
             <Text style={[styles.price, { color: colors.foreground }]}>
-              ${product.price.toFixed(2)}
+              ${(product.price ?? 0).toFixed(2)}
             </Text>
             <Text style={[styles.margin, { color: colors.success }]}>
-              {product.profitMarginEst.toFixed(0)}% margin
+              {(product.profitMarginEst ?? 0).toFixed(0)}% margin
             </Text>
           </View>
         </View>
@@ -158,7 +159,7 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
         <View style={styles.stat}>
           <Feather name="trending-up" size={12} color={colors.success} />
           <Text style={[styles.statValue, { color: colors.success }]}>
-            +{product.growthPercent.toFixed(0)}%
+            +{(product.growthPercent ?? 0).toFixed(0)}%
           </Text>
           <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>growth</Text>
         </View>
@@ -186,6 +187,11 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
           </Text>
           <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>competitors</Text>
         </View>
+      </View>
+
+      {/* AI data disclaimer */}
+      <View style={styles.disclaimer}>
+        <AIDisclaimerNote variant="inline" />
       </View>
 
       {/* Sparkline + Actions */}
@@ -322,6 +328,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingBottom: 12,
+  },
+  disclaimer: {
+    paddingHorizontal: 14,
+    paddingBottom: 8,
   },
   sparkLabel: {
     fontSize: 10,

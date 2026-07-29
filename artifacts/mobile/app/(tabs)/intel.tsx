@@ -17,6 +17,7 @@ import { CompetitorCard } from '@/components/CompetitorCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { CategoryPills } from '@/components/CategoryPills';
+import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
 import type { Competitor } from '@/types';
 
 const CATEGORIES = ['All', 'Beauty', 'Home & Kitchen', 'Pet Supplies', 'Fitness', 'Tech', 'Fashion'];
@@ -181,6 +182,9 @@ export default function IntelScreen() {
           {stats && (
             <>
               <SectionHeader title="Market Overview" icon="trending-up" />
+              <View style={styles.disclaimerWrap}>
+                <AIDisclaimerNote variant="banner" />
+              </View>
               <View style={styles.marketGrid}>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <Text style={[styles.marketCardValue, { color: colors.primary }]}>
@@ -322,6 +326,7 @@ const styles = StyleSheet.create({
   },
   switchTabText: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
   section: { gap: 16 },
+  disclaimerWrap: { marginTop: -4 },
   compSummaryRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   compStat: {
     flex: 1,

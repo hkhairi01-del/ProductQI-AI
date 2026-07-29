@@ -36,3 +36,27 @@ export const passwordLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many password-reset requests — try again in an hour." },
 });
+
+/**
+ * Email verification limiter: 20 attempts per 15 minutes per IP.
+ * Prevents brute-force of verification tokens.
+ */
+export const verifyEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many verification attempts — try again in 15 minutes." },
+});
+
+/**
+ * AI intelligence limiter: 60 requests per minute per IP.
+ * Protects Gemini quota from unauthenticated or bulk abuse.
+ */
+export const intelligenceLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many AI requests — slow down and try again shortly." },
+});

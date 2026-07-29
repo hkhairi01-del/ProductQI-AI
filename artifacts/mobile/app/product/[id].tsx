@@ -19,6 +19,7 @@ import { useApp } from '@/context/AppContext';
 import { useProductRecommendation } from '@/hooks/useProductRecommendation';
 import { TrendSparkline } from '@/components/TrendSparkline';
 import { AIScoreBadge } from '@/components/AIScoreBadge';
+import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
 import type { Product } from '@/types';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -344,6 +345,9 @@ export default function ProductDetailScreen() {
             </View>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>AI Recommendation</Text>
           </View>
+          <View style={styles.disclaimerWrap}>
+            <AIDisclaimerNote variant="banner" />
+          </View>
 
           {recLoading ? (
             <VerdictSkeleton colors={colors} />
@@ -366,6 +370,9 @@ export default function ProductDetailScreen() {
               <Feather name="bar-chart-2" size={14} color={colors.accent} />
             </View>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Performance Metrics</Text>
+            <View style={{ marginLeft: 'auto' }}>
+              <AIDisclaimerNote variant="inline" />
+            </View>
           </View>
           <View style={styles.metricsGrid}>
             <MetricCard icon="shopping-cart" label="Monthly Orders" value={fmtNum(product.monthlyOrders ?? 0)} colors={colors} accent={colors.primary} />
@@ -607,6 +614,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 20 },
   // Sections
   section: { paddingHorizontal: 16, paddingTop: 20, gap: 10 },
+  disclaimerWrap: { marginBottom: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   sectionIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { fontSize: 15, fontFamily: 'Inter_700Bold' },

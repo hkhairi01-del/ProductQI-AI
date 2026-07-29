@@ -6,7 +6,7 @@ import { db, emailVerifications, passwordResets, sessions, users } from "@worksp
 import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../lib/email";
 import { omitPasswordHash, requireAuth, type RequestWithUser } from "../lib/auth";
 import { logger } from "../lib/logger";
-import { signinLimiter, signupLimiter, passwordLimiter } from "../middlewares/rateLimiter";
+import { signinLimiter, signupLimiter, passwordLimiter, verifyEmailLimiter } from "../middlewares/rateLimiter";
 
 const router = Router();
 const isDev = process.env.NODE_ENV !== "production";
@@ -149,7 +149,7 @@ router.put("/me", requireAuth, async (req, res) => {
 });
 
 // ─── Verify Email ─────────────────────────────────────────────────────────────
-router.post("/verify-email", async (req, res) => {
+router.post("/verify-email", verifyEmailLimiter, async (req, res) => {
   try {
     const { token: t } = req.body as { token?: string };
     if (!t) {

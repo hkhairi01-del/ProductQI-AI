@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { logger } from "../lib/logger";
 import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
+import { requireAuth } from "../lib/auth";
+import { intelligenceLimiter } from "../middlewares/rateLimiter";
 
 /** Helper: returns 503 for rate-limit errors, 500 for everything else. */
 function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
@@ -19,6 +21,9 @@ function handleIntelError(err: unknown, res: import("express").Response, context
 const router = Router();
 
 const CURRENT_YEAR = new Date().getFullYear();
+
+// All intelligence routes require authentication and are rate-limited
+router.use(requireAuth, intelligenceLimiter);
 
 // ─── AI Product Recommendation ────────────────────────────────────────────────
 router.post("/products/recommendation", async (req, res) => {
@@ -473,7 +478,7 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     ];
 
     const stream = gemini.models.generateContentStream({
-      model: "gemini-2.0-flash-lite",
+      model: "gemini-2.0-flash",
       contents,
       config: {
         systemInstruction,

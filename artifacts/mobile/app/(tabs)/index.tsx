@@ -20,6 +20,7 @@ import { StatCard } from '@/components/StatCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CategoryPills } from '@/components/CategoryPills';
 import { SkeletonProductCard, SkeletonStatCard } from '@/components/SkeletonCard';
+import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
 import type { Product } from '@/types';
 
 function fmtNum(n: number): string {
@@ -146,6 +147,9 @@ export default function DashboardScreen() {
             />
           </>
         )}
+      </View>
+      <View style={styles.disclaimerRow}>
+        <AIDisclaimerNote variant="inline" />
       </View>
 
       {/* Market Insights */}
@@ -347,7 +351,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: { fontSize: 16, fontFamily: 'Inter_700Bold' },
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 24, flexWrap: 'wrap' },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 8, flexWrap: 'wrap' },
+  disclaimerRow: { marginBottom: 20 },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',

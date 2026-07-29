@@ -14,6 +14,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAds } from '@/hooks/useAds';
 import { AdCard } from '@/components/AdCard';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
+import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
 import type { Ad } from '@/types';
 
 type Platform_Filter = 'all' | 'facebook' | 'tiktok' | 'instagram';
@@ -46,6 +47,9 @@ export default function AdsScreen() {
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
         Tracking {ads.length > 0 ? `${ads.length}+` : 'thousands of'} active ads across platforms
       </Text>
+
+      {/* AI data disclaimer */}
+      <AIDisclaimerNote variant="inline" />
 
       {/* Platform Tabs */}
       <View style={[styles.platformTabs, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
