@@ -39,7 +39,7 @@ export async function generateJSON<T>(prompt: string, cacheKey: string, ttlSecon
   }
 
   const response = await gemini.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: "gemini-2.0-flash",
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {
       responseMimeType: "application/json",

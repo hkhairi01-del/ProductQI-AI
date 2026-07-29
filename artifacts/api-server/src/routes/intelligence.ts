@@ -376,7 +376,7 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     ];
 
     const stream = gemini.models.generateContentStream({
-      model: "gemini-2.5-flash",
+      model: "gemini-2.0-flash",
       contents,
       config: {
         systemInstruction,
