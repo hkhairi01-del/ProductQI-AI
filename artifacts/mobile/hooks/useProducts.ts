@@ -1,16 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/utils/apiFetch';
 import type { Product, ProductFilters } from '@/types';
 
 const getBase = () => `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/intelligence`;
-
-async function apiFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`API error ${res.status}: ${body}`);
-  }
-  return res.json() as Promise<T>;
-}
 
 export function useTrendingProducts(country = 'US', category = 'all') {
   return useQuery({
@@ -30,7 +22,7 @@ export function useDailyPicks() {
     queryFn: () =>
       apiFetch<{ picks: Product[] }>(`${getBase()}/products/daily-picks`),
     staleTime: 60 * 60 * 1000,
-    retry: 2,
+    retry: 1,
   });
 }
 

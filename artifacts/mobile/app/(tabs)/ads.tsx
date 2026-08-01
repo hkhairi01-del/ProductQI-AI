@@ -10,11 +10,13 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAds } from '@/hooks/useAds';
 import { AdCard } from '@/components/AdCard';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import { useSubscription } from '@/context/SubscriptionContext';
 import type { Ad } from '@/types';
 
 type Platform_Filter = 'all' | 'facebook' | 'tiktok' | 'instagram';
@@ -29,8 +31,11 @@ const PLATFORM_TABS: { value: Platform_Filter; label: string; icon: string; colo
 export default function AdsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { features, isPro } = useSubscription();
   const [platform, setPlatform] = useState<Platform_Filter>('all');
 
+  // Only fetch if user has Pro access
   const { data, isLoading, isFetching, refetch, isError } = useAds(platform);
   const ads = data?.ads ?? [];
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
@@ -154,6 +159,50 @@ export default function AdsScreen() {
     );
   };
 
+  // Pro gate — shown inline when user doesn't have Pro
+  if (!features.adsIntelligence) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={[styles.gateHeader, { paddingTop: topInset + 8 }]}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.foreground }]}>Ads Intelligence</Text>
+          </View>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+            Track viral ads across Facebook, TikTok, and Instagram
+          </Text>
+        </View>
+        <View style={[styles.proGate, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.gateIcon, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}28` }]}>
+            <Feather name="lock" size={28} color={colors.warning} />
+          </View>
+          <Text style={[styles.gateTitle, { color: colors.foreground }]}>Pro Feature</Text>
+          <Text style={[styles.gateDesc, { color: colors.mutedForeground }]}>
+            Ads Intelligence is available on the Pro plan.{'\n'}
+            Discover which ads are spending the most and which products are going viral.
+          </Text>
+          <View style={styles.gateFeatures}>
+            {['Track viral ads across all platforms', 'See estimated ad spend', 'Find winning ad creatives', 'Spy on competitor campaigns'].map((f) => (
+              <View key={f} style={styles.gateFeatureRow}>
+                <Feather name="check" size={13} color={colors.primary} />
+                <Text style={[styles.gateFeatureText, { color: colors.foreground }]}>{f}</Text>
+              </View>
+            ))}
+          </View>
+          <TouchableOpacity
+            style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
+            onPress={() => router.push('/upgrade')}
+            activeOpacity={0.85}
+          >
+            <Feather name="zap" size={16} color={colors.primaryForeground} />
+            <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>
+              Upgrade to Pro — $29/mo
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
@@ -178,6 +227,45 @@ export default function AdsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  gateHeader: { paddingHorizontal: 16, marginBottom: 16, gap: 6 },
+  proGate: {
+    margin: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  gateIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  gateTitle: { fontFamily: 'Inter_700Bold', fontSize: 20 },
+  gateDesc: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 21,
+  },
+  gateFeatures: { width: '100%', gap: 8, marginTop: 4 },
+  gateFeatureRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  gateFeatureText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
+  upgradeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 50,
+    borderRadius: 14,
+    marginTop: 8,
+    width: '100%',
+  },
+  upgradeBtnText: { fontFamily: 'Inter_700Bold', fontSize: 15 },
   list: { paddingHorizontal: 16, paddingBottom: 100 },
   header: { marginBottom: 16, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

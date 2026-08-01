@@ -4,4 +4,9 @@
 - [OAuth audience checks](oauth-audience.md) — Google/Apple OAuth audience validated against GOOGLE_CLIENT_ID/APPLE_CLIENT_ID if set; gracefully skipped when env vars absent.
 - [Gemini model config](gemini-model.md) — both generateJSON and chat stream use gemini-2.0-flash; key via GEMINI_API_KEY secret; 503s on free tier are expected rate limits.
 - [AI disclaimer component](ai-disclaimer.md) — AIDisclaimerNote component (inline/banner variants) placed on ProductCard, product detail, dashboard, intel, and ads screens.
-- [Conversations schema](conversations-schema.md) — userId (nullable FK→users, cascade) added with index; schema pushed to DB; no conversation routes exist yet.
+- [Conversations schema](conversations-schema.md) — userId (nullable FK→users, cascade) added with index; schema pushed to DB; conversation CRUD routes implemented at /api/conversations.
+- [Express 5 parameterized route cast](express5-cast.md) — parameterized routes need (req as unknown as RequestWithUser) double cast; direct cast fails TypeScript with Express 5 strict types.
+- [Helmet security headers](helmet-config.md) — helmet added to app.ts with custom CSP; crossOriginEmbedderPolicy disabled to allow SSE streams; applied before all route handlers.
+- [Session cleanup](session-cleanup.md) — cleanupExpiredTokens() runs on server startup and every 6 hours; deletes expired sessions, emailVerifications, passwordResets from DB.
+- [useAIChat persistence](useaichat-persistence.md) — useAIChat hook saves completed chat exchanges to /api/conversations/:id/messages; creates a new conversation on first message; useConversations hook also exported for listing history.
+- [Search prompt sanitization](search-sanitization.md) — sanitizePromptInput() strips backtick/quote/backslash and caps length; server-side length check (300 chars) rejects overlong queries with 400.

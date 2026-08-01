@@ -3,6 +3,7 @@ import { logger } from "../lib/logger";
 import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
 import { requireAuth } from "../lib/auth";
 import { intelligenceLimiter } from "../middlewares/rateLimiter";
+import { requirePro, trackAnalysis } from "../middlewares/planGuard";
 
 /** Helper: returns 503 for rate-limit errors, 500 for everything else. */
 function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
@@ -26,7 +27,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 router.use(requireAuth, intelligenceLimiter);
 
 // ─── AI Product Recommendation ────────────────────────────────────────────────
-router.post("/products/recommendation", async (req, res) => {
+router.post("/products/recommendation", trackAnalysis, async (req, res) => {
   try {
     const p = req.body as {
       id?: string;
@@ -169,8 +170,8 @@ Return ONLY valid JSON (no markdown, no code blocks, no explanation):
   }
 });
 
-// ─── Daily AI Picks ───────────────────────────────────────────────────────────
-router.get("/products/daily-picks", async (req, res) => {
+// ─── Daily AI Picks (Pro only) ────────────────────────────────────────────────
+router.get("/products/daily-picks", requirePro, async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cacheKey = `daily-picks:${today}`;
@@ -224,15 +225,25 @@ Return ONLY valid JSON:
   }
 });
 
+/** Strip characters that could break prompt formatting or cause injection */
+function sanitizePromptInput(raw: string, maxLen = 300): string {
+  return raw.replace(/[`"\\]/g, "").slice(0, maxLen).trim();
+}
+
 // ─── Product Search ───────────────────────────────────────────────────────────
 router.get("/products/search", async (req, res) => {
   try {
-    const q = String(req.query["q"] ?? "");
-    const category = String(req.query["category"] ?? "all");
-    const platform = String(req.query["platform"] ?? "all");
-    const minScore = Math.max(0, parseFloat(String(req.query["minScore"] ?? "0")) || 0);
-    const maxPrice = Math.max(0, parseFloat(String(req.query["maxPrice"] ?? "9999")) || 9999);
-    const minProfit = Math.max(0, parseFloat(String(req.query["minProfit"] ?? "0")) || 0);
+    const rawQ = String(req.query["q"] ?? "");
+    if (rawQ.length > 300) {
+      res.status(400).json({ error: "Search query too long (max 300 characters)" });
+      return;
+    }
+    const q = sanitizePromptInput(rawQ);
+    const category = sanitizePromptInput(String(req.query["category"] ?? "all"), 60);
+    const platform = sanitizePromptInput(String(req.query["platform"] ?? "all"), 40);
+    const minScore = Math.max(0, Math.min(100, parseFloat(String(req.query["minScore"] ?? "0")) || 0));
+    const maxPrice = Math.max(0, Math.min(100_000, parseFloat(String(req.query["maxPrice"] ?? "9999")) || 9999));
+    const minProfit = Math.max(0, Math.min(100, parseFloat(String(req.query["minProfit"] ?? "0")) || 0));
     const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
 
     const cacheKey = `search:${q}:${category}:${platform}:${minScore}:${maxPrice}:${minProfit}:${limit}`;
@@ -293,8 +304,8 @@ Return ONLY valid JSON:
   }
 });
 
-// ─── Trending Ads ─────────────────────────────────────────────────────────────
-router.get("/ads", async (req, res) => {
+// ─── Trending Ads (Pro only) ──────────────────────────────────────────────────
+router.get("/ads", requirePro, async (req, res) => {
   try {
     const platform = String(req.query["platform"] ?? "all");
     const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
@@ -338,8 +349,8 @@ Return ONLY valid JSON:
   }
 });
 
-// ─── Top Competitors ──────────────────────────────────────────────────────────
-router.get("/competitors", async (req, res) => {
+// ─── Top Competitors (Pro only) ───────────────────────────────────────────────
+router.get("/competitors", requirePro, async (req, res) => {
   try {
     const category = String(req.query["category"] ?? "all");
     const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
@@ -427,8 +438,8 @@ Make marketInsights array have 4 items with real actionable insights for ${CURRE
   }
 });
 
-// ─── AI Chat (SSE Streaming) ──────────────────────────────────────────────────
-router.post("/chat/stream", async (req, res) => {
+// ─── AI Chat (SSE Streaming) — usage-tracked for free users ──────────────────
+router.post("/chat/stream", trackAnalysis, async (req, res) => {
   if (!gemini) {
     res.status(503).json({ error: "GEMINI_API_KEY not configured" });
     return;
@@ -439,11 +450,12 @@ router.post("/chat/stream", async (req, res) => {
     history: { role: string; content: string }[];
   };
 
-  if (!message?.trim()) {
+  const trimmed = message?.trim();
+  if (!trimmed) {
     res.status(400).json({ error: "message is required" });
     return;
   }
-  if (message.length > 4000) {
+  if (trimmed.length > 4000) {
     res.status(400).json({ error: "Message too long (max 4000 characters)" });
     return;
   }

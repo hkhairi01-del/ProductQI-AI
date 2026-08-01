@@ -15,6 +15,8 @@ import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { UsageMeter } from '@/components/UsageMeter';
 
 export default function ProfileScreen() {
   const colors = useColors();
@@ -22,6 +24,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { savedProducts, trackedCompetitorIds } = useApp();
+  const { subscription, isPro, usage } = useSubscription();
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = () => {
@@ -107,6 +110,46 @@ export default function ProfileScreen() {
                 {user.provider === 'local' ? 'Email' : user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}
               </Text>
               <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Sign-in Method</Text>
+            </View>
+          </View>
+
+          {/* Subscription section */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SUBSCRIPTION</Text>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              {/* Plan badge row */}
+              <View style={[styles.row, { borderBottomColor: colors.border }]}>
+                <View style={[styles.rowIcon, { backgroundColor: isPro ? `${colors.warning}22` : colors.secondary }]}>
+                  <Feather name={isPro ? 'zap' : 'user'} size={15} color={isPro ? colors.warning : colors.mutedForeground} />
+                </View>
+                <View style={styles.rowContent}>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Current Plan</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[styles.rowValue, { color: colors.foreground }]}>
+                      {isPro ? 'Pro' : 'Free'}
+                    </Text>
+                    {isPro && subscription?.currentPeriodEnd && (
+                      <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>
+                        · Renews {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+                {!isPro && (
+                  <TouchableOpacity
+                    style={[styles.upgradePill, { backgroundColor: colors.primary }]}
+                    onPress={() => router.push('/upgrade')}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.upgradePillText, { color: colors.primaryForeground }]}>Upgrade</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {/* Usage meter */}
+              <View style={[styles.usageRow, { borderBottomColor: 'transparent' }]}>
+                <UsageMeter compact={false} />
+              </View>
             </View>
           </View>
 
@@ -268,6 +311,17 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   signOutText: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+  upgradePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  upgradePillText: { fontSize: 12, fontFamily: 'Inter_700Bold' },
+  usageRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
   notSignedIn: { flex: 1, alignItems: 'center', paddingTop: 60, gap: 12 },
   notSignedIcon: {
     width: 80,

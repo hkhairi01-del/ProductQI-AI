@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import { useTrendingProducts, useDailyPicks, useDashboardStats } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ProductCard';
 import { StatCard } from '@/components/StatCard';
@@ -34,6 +35,7 @@ export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const { features } = useSubscription();
   const [selectedCategory, setSelectedCategory] = React.useState('all');
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -217,12 +219,32 @@ export default function DashboardScreen() {
       <View style={styles.section}>
         <SectionHeader
           title="Daily AI Picks"
-          subtitle="Updated every morning"
+          subtitle={features.dailyPicks ? "Updated every morning" : "Pro feature"}
           icon="star"
           iconColor={colors.warning}
-          badge={picks.length || undefined}
+          badge={features.dailyPicks && picks.length ? picks.length : undefined}
         />
-        {picksLoading ? (
+        {!features.dailyPicks ? (
+          /* Locked state for free users */
+          <TouchableOpacity
+            style={[styles.picksLocked, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={() => router.push('/upgrade')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.picksLockedIcon, { backgroundColor: `${colors.warning}18` }]}>
+              <Feather name="lock" size={16} color={colors.warning} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.picksLockedTitle, { color: colors.foreground }]}>Daily AI Picks — Pro</Text>
+              <Text style={[styles.picksLockedDesc, { color: colors.mutedForeground }]}>
+                Early-mover opportunities, updated every morning
+              </Text>
+            </View>
+            <View style={[styles.picksUpgradeBadge, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.picksUpgradeBadgeText, { color: colors.primaryForeground }]}>Upgrade</Text>
+            </View>
+          </TouchableOpacity>
+        ) : picksLoading ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {[0, 1, 2].map((i) => (
               <View key={i} style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -418,4 +440,23 @@ const styles = StyleSheet.create({
   pickMeta: { flexDirection: 'row', justifyContent: 'space-between' },
   pickPrice: { fontSize: 15, fontFamily: 'Inter_700Bold' },
   pickGrowth: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  picksLocked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  picksLockedIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  picksLockedTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  picksLockedDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  picksUpgradeBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  picksUpgradeBadgeText: { fontSize: 12, fontFamily: 'Inter_700Bold' },
 });

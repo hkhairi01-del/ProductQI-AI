@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { SubscriptionProvider } from '@/context/SubscriptionContext';
 import { setBaseUrl } from '@workspace/api-client-react';
 import {
   Inter_400Regular,
@@ -44,6 +45,10 @@ function RootLayoutNav() {
         name="profile"
         options={{ headerShown: false, presentation: 'modal' }}
       />
+      <Stack.Screen
+        name="upgrade"
+        options={{ headerShown: false, presentation: 'modal' }}
+      />
     </Stack>
   );
 }
@@ -71,9 +76,11 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <AuthProvider>
-                <AppProvider>
-                  <RootLayoutNav />
-                </AppProvider>
+                <SubscriptionProvider>
+                  <AppProvider>
+                    <RootLayoutNav />
+                  </AppProvider>
+                </SubscriptionProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

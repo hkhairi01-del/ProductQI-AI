@@ -16,6 +16,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useColors } from '@/hooks/useColors';
 import { useAIChat } from '@/hooks/useAIChat';
 import { useApp } from '@/context/AppContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { UsageMeter } from '@/components/UsageMeter';
 import type { ChatMessage } from '@/types';
 
 const QUICK_PROMPTS = [
@@ -71,6 +73,7 @@ export default function AIScreen() {
   const insets = useSafeAreaInsets();
   const { messages, isStreaming, error, sendMessage, clearMessages } = useAIChat();
   const { pendingAIQuery, setPendingAIQuery } = useApp();
+  const { isPro, isAtLimit, usage, refresh: refreshSubscription } = useSubscription();
   const [input, setInput] = useState('');
   const listRef = useRef<FlatList>(null);
 
@@ -89,15 +92,23 @@ export default function AIScreen() {
 
   const handleSend = () => {
     const text = input.trim();
-    if (!text || isStreaming) return;
+    if (!text || isStreaming || isAtLimit) return;
     setInput('');
     sendMessage(text);
   };
 
   const handleQuickPrompt = (prompt: string) => {
-    if (isStreaming) return;
+    if (isStreaming || isAtLimit) return;
     sendMessage(prompt);
   };
+
+  // Refresh usage count after each message completes
+  useEffect(() => {
+    if (!isStreaming && messages.length > 0) {
+      refreshSubscription();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStreaming]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -146,6 +157,12 @@ export default function AIScreen() {
           </TouchableOpacity>
         )}
       </View>
+      {/* Usage meter — shown below header for free users */}
+      {!isPro && (
+        <View style={styles.usageMeterWrap}>
+          <UsageMeter compact />
+        </View>
+      )}
 
       {/* Messages */}
       {messages.length === 0 ? (
@@ -187,11 +204,37 @@ export default function AIScreen() {
         />
       )}
 
+      {/* Limit reached banner */}
+      {isAtLimit && !isStreaming && (
+        <View style={[styles.limitBanner, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}30` }]}>
+          <Feather name="alert-circle" size={14} color={colors.warning} />
+          <Text style={[styles.limitText, { color: colors.warning, flex: 1 }]}>
+            Daily limit reached. Resets at midnight UTC.
+          </Text>
+        </View>
+      )}
+
       {/* Error */}
       {error && (
-        <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}22` }]}>
-          <Feather name="alert-circle" size={14} color={colors.destructive} />
-          <Text style={[styles.errorText, { color: colors.destructive }]}>{error}</Text>
+        <View style={[
+          styles.errorBanner,
+          {
+            backgroundColor: error.upgradeRequired
+              ? `${colors.warning}18`
+              : `${colors.destructive}22`,
+          },
+        ]}>
+          <Feather
+            name={error.upgradeRequired ? 'lock' : 'alert-circle'}
+            size={14}
+            color={error.upgradeRequired ? colors.warning : colors.destructive}
+          />
+          <Text style={[
+            styles.errorText,
+            { color: error.upgradeRequired ? colors.warning : colors.destructive },
+          ]}>
+            {error.message}
+          </Text>
         </View>
       )}
 
@@ -340,6 +383,18 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, opacity: 0.4 },
   dot2: { opacity: 0.65 },
   dot3: { opacity: 0.9 },
+  usageMeterWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  limitBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  limitText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',

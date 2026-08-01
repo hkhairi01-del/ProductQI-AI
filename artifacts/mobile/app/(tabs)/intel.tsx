@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useCompetitors } from '@/hooks/useAds';
 import { useDashboardStats } from '@/hooks/useProducts';
@@ -18,6 +19,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { CategoryPills } from '@/components/CategoryPills';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import { useSubscription } from '@/context/SubscriptionContext';
 import type { Competitor } from '@/types';
 
 const CATEGORIES = ['All', 'Beauty', 'Home & Kitchen', 'Pet Supplies', 'Fitness', 'Tech', 'Fashion'];
@@ -25,6 +27,8 @@ const CATEGORIES = ['All', 'Beauty', 'Home & Kitchen', 'Pet Supplies', 'Fitness'
 export default function IntelScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { features } = useSubscription();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeTab, setActiveTab] = useState<'competitors' | 'market'>('competitors');
   const [refreshing, setRefreshing] = useState(false);
@@ -140,7 +144,27 @@ export default function IntelScreen() {
           />
 
           <View style={{ marginTop: 12 }}>
-            {compLoading ? (
+            {!features.competitorAnalysis ? (
+              /* Pro gate for competitor data */
+              <View style={[styles.proGate, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.gateIcon, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}28` }]}>
+                  <Feather name="lock" size={26} color={colors.warning} />
+                </View>
+                <Text style={[styles.gateTitle, { color: colors.foreground }]}>Pro Feature</Text>
+                <Text style={[styles.gateDesc, { color: colors.mutedForeground }]}>
+                  Competitor analysis is available on the Pro plan.
+                  Spy on top Shopify stores, see their revenue, traffic, and ad spend.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
+                  onPress={() => router.push('/upgrade')}
+                  activeOpacity={0.85}
+                >
+                  <Feather name="zap" size={14} color={colors.primaryForeground} />
+                  <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>Upgrade to Pro</Text>
+                </TouchableOpacity>
+              </View>
+            ) : compLoading ? (
               [0, 1, 2].map((i) => <SkeletonProductCard key={i} />)
             ) : compError ? (
               <View style={styles.empty}>
@@ -338,6 +362,40 @@ const styles = StyleSheet.create({
   },
   compStatVal: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   compStatLabel: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  proGate: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 10,
+  },
+  gateIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  gateTitle: { fontFamily: 'Inter_700Bold', fontSize: 18 },
+  gateDesc: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  upgradeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: 12,
+    marginTop: 4,
+    paddingHorizontal: 24,
+  },
+  upgradeBtnText: { fontFamily: 'Inter_700Bold', fontSize: 14 },
   empty: { alignItems: 'center', paddingTop: 40, gap: 10 },
   emptyText: { fontSize: 14, fontFamily: 'Inter_500Medium' },
   marketGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
