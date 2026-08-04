@@ -3,11 +3,33 @@ import { logger } from "./logger";
 const isDev = process.env.NODE_ENV !== "production";
 
 // Sender shown in the From header.
-// Use "Name <address@yourdomain.com>" once you have a verified Resend domain.
-// The default onboarding@resend.dev works for testing (Resend sends to your
-// own verified address only while on the free plan).
-const FROM_EMAIL =
-  process.env.RESEND_FROM_EMAIL ?? "ProductIntel AI <onboarding@resend.dev>";
+// Resend only allows sending from addresses on domains you have verified.
+// Free-email providers (Gmail, Yahoo, etc.) are blocked by Resend.
+// Falls back to Resend's built-in test sender when RESEND_FROM_EMAIL is absent
+// or set to a known free-email domain.
+const FREE_EMAIL_DOMAINS = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "me.com"];
+
+function resolveFromEmail(): string {
+  const raw = process.env.RESEND_FROM_EMAIL;
+  if (raw) {
+    // Extract the domain from "Name <addr@domain>" or "addr@domain"
+    const match = raw.match(/@([\w.-]+)>/i) ?? raw.match(/@([\w.-]+)/i);
+    const domain = match?.[1]?.toLowerCase() ?? "";
+    if (FREE_EMAIL_DOMAINS.includes(domain)) {
+      logger.warn(
+        { configured: raw, domain },
+        "RESEND_FROM_EMAIL uses a free-email domain which Resend blocks as a sender. " +
+          "Falling back to onboarding@resend.dev. " +
+          "Set RESEND_FROM_EMAIL to an address on a domain you have verified in Resend.",
+      );
+      return "ProductIntel AI <onboarding@resend.dev>";
+    }
+    return raw;
+  }
+  return "ProductIntel AI <onboarding@resend.dev>";
+}
+
+const FROM_EMAIL = resolveFromEmail();
 
 // Base URL used to build verification / password-reset links.
 // Falls back to the Replit dev domain so links work in preview even without
