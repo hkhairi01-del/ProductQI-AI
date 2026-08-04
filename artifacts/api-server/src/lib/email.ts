@@ -1,39 +1,65 @@
-import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 
 const isDev = process.env.NODE_ENV !== "production";
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? "ProductIntel AI <onboarding@resend.dev>";
-const APP_URL = process.env.APP_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN ?? "localhost"}`;
 
-// Lazily initialised — avoids a startup crash when the connector is absent.
-let _connectors: ReplitConnectors | null = null;
-function getConnectors(): ReplitConnectors {
-  if (!_connectors) _connectors = new ReplitConnectors();
-  return _connectors;
-}
+// Sender shown in the From header.
+// Use "Name <address@yourdomain.com>" once you have a verified Resend domain.
+// The default onboarding@resend.dev works for testing (Resend sends to your
+// own verified address only while on the free plan).
+const FROM_EMAIL =
+  process.env.RESEND_FROM_EMAIL ?? "ProductIntel AI <onboarding@resend.dev>";
+
+// Base URL used to build verification / password-reset links.
+// Falls back to the Replit dev domain so links work in preview even without
+// an APP_URL env var.
+const APP_URL =
+  process.env.APP_URL ??
+  `https://${process.env.REPLIT_DEV_DOMAIN ?? "localhost"}`;
+
+// ─── Core send helper ─────────────────────────────────────────────────────────
 
 async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+
+  if (!apiKey) {
+    logger.warn(
+      { to, subject },
+      "RESEND_API_KEY not set — skipping email delivery",
+    );
+    return;
+  }
+
   try {
-    const c = getConnectors();
-    const res = await c.proxy("resend", "/emails", {
+    const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      body: { from: FROM_EMAIL, to: [to], subject, html },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from: FROM_EMAIL, to: [to], subject, html }),
     });
+
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      logger.warn({ to, subject, status: res.status, body: text }, "Resend delivery failed");
+      logger.warn(
+        { to, subject, status: res.status, body: text },
+        "Resend delivery failed",
+      );
       return;
     }
+
     logger.info({ to, subject }, "Email sent via Resend");
   } catch (err) {
-    // Connector not authorised, network issue, or SDK unavailable — degrade gracefully.
-    logger.warn({ err, to, subject }, "Email send failed — Resend connector may not be configured");
+    logger.warn({ err, to, subject }, "Email send failed — network error");
   }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-export async function sendVerificationEmail(to: string, emailToken: string): Promise<void> {
+export async function sendVerificationEmail(
+  to: string,
+  emailToken: string,
+): Promise<void> {
   const link = `${APP_URL}/verify-email?token=${emailToken}`;
   if (isDev) {
     logger.info({ to, link, token: emailToken }, "📧 [DEV] Email verification link");
@@ -41,7 +67,10 @@ export async function sendVerificationEmail(to: string, emailToken: string): Pro
   await sendEmail(to, "Verify your ProductIntel AI email", verificationTemplate(link));
 }
 
-export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
+export async function sendPasswordResetEmail(
+  to: string,
+  resetToken: string,
+): Promise<void> {
   const link = `${APP_URL}/reset-password?token=${resetToken}`;
   if (isDev) {
     logger.info({ to, link, token: resetToken }, "📧 [DEV] Password reset link");
@@ -49,7 +78,10 @@ export async function sendPasswordResetEmail(to: string, resetToken: string): Pr
   await sendEmail(to, "Reset your ProductIntel AI password", passwordResetTemplate(link));
 }
 
-export async function sendWelcomeEmail(to: string, name?: string | null): Promise<void> {
+export async function sendWelcomeEmail(
+  to: string,
+  name?: string | null,
+): Promise<void> {
   await sendEmail(to, "Welcome to ProductIntel AI 🎉", welcomeTemplate(name));
 }
 
