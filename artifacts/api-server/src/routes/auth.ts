@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { createPublicKey, createVerify, randomUUID } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { Router } from "express";
 import { db, emailVerifications, passwordResets, sessions, users } from "@workspace/db";
 import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../lib/email";
@@ -51,7 +51,7 @@ router.post("/signup", signupLimiter, async (req, res) => {
 
     const [user] = await db.insert(users).values({
       email: emailLower,
-      name: name?.trim() || null,
+      name: name?.trim().slice(0, 100) || null,
       passwordHash,
       provider: "local",
       emailVerified: false,
@@ -137,8 +137,8 @@ router.put("/me", requireAuth, async (req, res) => {
     const { name, avatarUrl } = req.body as Record<string, string | undefined>;
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
-    if (name !== undefined) updates.name = name.trim() || null;
-    if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl || null;
+    if (name !== undefined) updates.name = name.trim().slice(0, 100) || null;
+    if (avatarUrl !== undefined) updates.avatarUrl = (avatarUrl || null);
 
     const [updated] = await db.update(users).set(updates).where(eq(users.id, user.id)).returning();
     res.json({ user: omitPasswordHash(updated) });
@@ -292,6 +292,12 @@ router.post("/change-password", requireAuth, async (req, res) => {
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
     await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, user.id));
+
+    // Invalidate all OTHER sessions — keep the current one so the user stays logged in
+    const { sessionToken } = req as RequestWithUser;
+    await db.delete(sessions).where(
+      and(eq(sessions.userId, user.id), sql`${sessions.token} != ${sessionToken}`)
+    );
 
     res.json({ success: true });
   } catch (err) {

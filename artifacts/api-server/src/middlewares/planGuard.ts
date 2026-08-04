@@ -114,6 +114,20 @@ export async function trackAnalysis(req: Request, res: Response, next: NextFunct
       return;
     }
 
+    // Refund the usage count if the AI service itself fails (5xx response).
+    // This prevents free-tier quota from being burned when Gemini is rate-limited
+    // or unavailable — the user's slot is only consumed for successful analyses.
+    res.on("finish", () => {
+      if (res.statusCode >= 500) {
+        db.execute(sql`
+          UPDATE usage_logs
+          SET analysis_count = GREATEST(analysis_count - 1, 0),
+              updated_at     = NOW()
+          WHERE user_id = ${userId} AND date = ${today}::date
+        `).catch((err) => logger.warn({ err }, "trackAnalysis: refund failed"));
+      }
+    });
+
     next();
   } catch (err) {
     logger.error({ err }, "trackAnalysis middleware error");
