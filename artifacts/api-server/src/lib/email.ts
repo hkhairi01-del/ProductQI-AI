@@ -161,10 +161,22 @@ function passwordResetTemplate(link: string): string {
   `);
 }
 
+/** Escape user-supplied strings before embedding them in HTML email bodies. */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function welcomeTemplate(name?: string | null): string {
-  const greeting = name ? `Hi ${name},` : "Welcome!";
+  const safeName = name ? escapeHtml(name) : null;
+  const greeting = safeName ? `Hi ${safeName},` : "Welcome!";
   return base("Welcome to ProductIntel AI 🎉", `
     <p>${greeting}</p>
+
     <p>Your account is ready. ProductIntel AI helps you discover winning dropshipping products, analyze ad creatives, and stay ahead of market trends — all powered by AI.</p>
     <p><strong>What you can do:</strong></p>
     <ul style="padding-left:20px;margin:0 0 20px;">

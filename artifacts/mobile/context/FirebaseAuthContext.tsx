@@ -1,16 +1,19 @@
 /**
  * FirebaseAuthContext
  *
- * Wraps Firebase Authentication and exposes three sign-in methods:
- *   - Email / Password
+ * Wraps Firebase Authentication and exposes social sign-in methods:
  *   - Google (via @react-native-google-signin/google-signin)
  *   - Apple  (via expo-apple-authentication)
  *
  * This context is intentionally separate from the backend AuthContext so the
- * two systems can evolve independently. The Firebase user (firebaseUser) can be
- * used to obtain an ID token for backend verification when needed.
+ * two systems can evolve independently.
  *
- * Required env vars (see lib/firebase.ts for Firebase config):
+ * IMPORTANT: Email/password authentication is handled entirely by AuthContext
+ * (custom Express backend). Firebase is only needed for Google/Apple sign-in.
+ * The app degrades gracefully when Firebase is not configured — social buttons
+ * are hidden and email/password auth continues to work normally.
+ *
+ * Optional env vars:
  *   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID   — Web OAuth 2.0 client ID from
  *                                        Google Cloud Console (Firebase auto-creates it)
  *   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID   — iOS OAuth 2.0 client ID (optional but
@@ -18,10 +21,10 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   GoogleAuthProvider,
   OAuthProvider,
-  User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   signInWithCredential,
@@ -33,7 +36,7 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
-import { auth } from '@/lib/firebase';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,9 +45,13 @@ export interface FirebaseAuthContextValue {
   firebaseUser: User | null;
   /** True while the initial auth state is being restored from persistence. */
   isLoading: boolean;
-  /** Sign in with email and password. */
+  /** Whether Firebase is fully configured and social sign-in is available. */
+  isConfigured: boolean;
+  /** Whether Google Sign-In is configured (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID set). */
+  isGoogleConfigured: boolean;
+  /** Sign in with email and password (Firebase). */
   signInWithEmail: (email: string, password: string) => Promise<User>;
-  /** Create a new account with email and password. */
+  /** Create a new account with email and password (Firebase). */
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<User>;
   /** Sign in with Google (native OAuth flow). */
   signInWithGoogle: () => Promise<User>;
@@ -77,19 +84,26 @@ const FirebaseAuthContext = createContext<FirebaseAuthContextValue | null>(null)
 
 export function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(isFirebaseConfigured); // skip loading if not configured
 
-  // Configure Google Sign-In once on mount
+  const isGoogleConfigured = !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+
+  // Configure Google Sign-In once on mount (only if credentials are available)
   useEffect(() => {
+    if (!isGoogleConfigured) return;
     GoogleSignin.configure({
       webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
       iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
       offlineAccess: false,
     });
-  }, []);
+  }, [isGoogleConfigured]);
 
-  // Subscribe to Firebase auth state changes
+  // Subscribe to Firebase auth state changes (only if Firebase is configured)
   useEffect(() => {
+    if (!auth) {
+      setIsLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setIsLoading(false);
@@ -97,15 +111,20 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
     return unsubscribe;
   }, []);
 
-  // ── Email / Password ────────────────────────────────────────────────────────
+  // ── Email / Password (Firebase) ─────────────────────────────────────────────
+  // NOTE: The app's primary email/password auth goes through AuthContext
+  // (custom Express backend). These Firebase email methods are for completeness
+  // but are not wired to the login/register screens.
 
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<User> => {
+    if (!auth) throw new Error('Firebase is not configured. Use the standard sign-in form.');
     const credential = await signInWithEmailAndPassword(auth, email, password);
     return credential.user;
   }, []);
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string, displayName?: string): Promise<User> => {
+      if (!auth) throw new Error('Firebase is not configured. Use the standard sign-in form.');
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       if (displayName) {
         await updateProfile(credential.user, { displayName });
@@ -118,6 +137,18 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   // ── Google Sign-In ──────────────────────────────────────────────────────────
 
   const signInWithGoogle = useCallback(async (): Promise<User> => {
+    if (!auth) {
+      throw new Error(
+        'Firebase is not configured. Add EXPO_PUBLIC_FIREBASE_APP_ID to enable Google Sign-In.',
+      );
+    }
+    if (!isGoogleConfigured) {
+      throw new Error(
+        'Google Sign-In is not configured. ' +
+          'Enable Google in Firebase Console → Authentication → Sign-in method, ' +
+          'then add the EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID environment variable.',
+      );
+    }
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const response = await GoogleSignin.signIn();
     if (response.type !== 'success' || !response.data.idToken) {
@@ -126,13 +157,18 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
     const googleCredential = GoogleAuthProvider.credential(response.data.idToken);
     const userCredential = await signInWithCredential(auth, googleCredential);
     return userCredential.user;
-  }, []);
+  }, [isGoogleConfigured]);
 
   // ── Apple Sign-In ───────────────────────────────────────────────────────────
 
   const signInWithApple = useCallback(async (): Promise<User> => {
     if (Platform.OS !== 'ios') {
       throw new Error('Apple Sign-In is only available on iOS.');
+    }
+    if (!auth) {
+      throw new Error(
+        'Firebase is not configured. Add EXPO_PUBLIC_FIREBASE_APP_ID to enable Apple Sign-In.',
+      );
     }
     // Generate a nonce to prevent replay attacks
     const rawNonce = await generateNonce();
@@ -175,7 +211,9 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   // ── Sign Out ────────────────────────────────────────────────────────────────
 
   const signOut = useCallback(async (): Promise<void> => {
-    await firebaseSignOut(auth);
+    if (auth) {
+      await firebaseSignOut(auth).catch(() => {});
+    }
     // Also sign out of Google to clear the native session
     try {
       await GoogleSignin.signOut();
@@ -196,6 +234,8 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
       value={{
         firebaseUser,
         isLoading,
+        isConfigured: isFirebaseConfigured,
+        isGoogleConfigured,
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,

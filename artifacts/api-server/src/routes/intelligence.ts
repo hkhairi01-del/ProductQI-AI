@@ -195,6 +195,12 @@ Return ONLY valid JSON (no markdown, no code blocks, no explanation):
 
 // ─── Daily AI Picks (Pro only) ────────────────────────────────────────────────
 router.get("/products/daily-picks", requireAuth, requirePro, async (req, res) => {
+  if (!gemini) {
+    res.status(503).json({
+      error: "AI service is not configured. Please set the GEMINI_API_KEY environment variable.",
+    });
+    return;
+  }
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cacheKey = `daily-picks:${today}`;

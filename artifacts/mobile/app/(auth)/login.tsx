@@ -22,7 +22,9 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signIn } = useAuth();
-  const { signInWithGoogle, signInWithApple } = useFirebaseAuth();
+  const { signInWithGoogle, signInWithApple, isGoogleConfigured } = useFirebaseAuth();
+  // Apple sign-in is only shown on iOS when Firebase is configured
+  const showApple = Platform.OS === 'ios';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -212,51 +214,57 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
 
-          {/* Divider — continue with */}
-          <View style={styles.divider}>
-            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or continue with</Text>
-            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-          </View>
+          {/* Social sign-in — only rendered when configured */}
+          {(isGoogleConfigured || showApple) && (
+            <>
+              <View style={styles.divider}>
+                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or continue with</Text>
+                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              </View>
 
-          {/* Google Sign-In */}
-          <TouchableOpacity
-            style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
-            onPress={handleGoogleSignIn}
-            disabled={isBusy}
-            activeOpacity={0.85}
-          >
-            {socialLoading === 'google' ? (
-              <ActivityIndicator size="small" color={colors.mutedForeground} />
-            ) : (
-              <>
-                <Feather name="chrome" size={18} color={colors.foreground} />
-                <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                  Continue with Google
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Apple Sign-In — iOS only */}
-          {Platform.OS === 'ios' && (
-            <TouchableOpacity
-              style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
-              onPress={handleAppleSignIn}
-              disabled={isBusy}
-              activeOpacity={0.85}
-            >
-              {socialLoading === 'apple' ? (
-                <ActivityIndicator size="small" color={colors.mutedForeground} />
-              ) : (
-                <>
-                  <Feather name="command" size={18} color={colors.foreground} />
-                  <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                    Continue with Apple
-                  </Text>
-                </>
+              {/* Google Sign-In — only shown when EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is set */}
+              {isGoogleConfigured && (
+                <TouchableOpacity
+                  style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
+                  onPress={handleGoogleSignIn}
+                  disabled={isBusy}
+                  activeOpacity={0.85}
+                >
+                  {socialLoading === 'google' ? (
+                    <ActivityIndicator size="small" color={colors.mutedForeground} />
+                  ) : (
+                    <>
+                      <Feather name="chrome" size={18} color={colors.foreground} />
+                      <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
+                        Continue with Google
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
               )}
-            </TouchableOpacity>
+
+              {/* Apple Sign-In — iOS only */}
+              {showApple && (
+                <TouchableOpacity
+                  style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
+                  onPress={handleAppleSignIn}
+                  disabled={isBusy}
+                  activeOpacity={0.85}
+                >
+                  {socialLoading === 'apple' ? (
+                    <ActivityIndicator size="small" color={colors.mutedForeground} />
+                  ) : (
+                    <>
+                      <Feather name="command" size={18} color={colors.foreground} />
+                      <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
+                        Continue with Apple
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+            </>
           )}
 
           {/* Divider — register */}
