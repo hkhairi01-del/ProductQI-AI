@@ -1,9 +1,14 @@
 import { Router } from "express";
 import { logger } from "../lib/logger";
-import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
+import { generateJSON, gemini, GeminiRateLimitError, getCached, setCached } from "../lib/gemini";
 import { requireAuth } from "../lib/auth";
 import { intelligenceLimiter } from "../middlewares/rateLimiter";
 import { requirePro, trackAnalysis } from "../middlewares/planGuard";
+import {
+  FALLBACK_DASHBOARD_STATS,
+  FALLBACK_TRENDING_PRODUCTS,
+  FALLBACK_SEARCH_PRODUCTS,
+} from "../lib/fallbackData";
 
 /** Helper: returns 503 for rate-limit errors, 500 for everything else. */
 function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
@@ -23,11 +28,14 @@ const router = Router();
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-// All intelligence routes require authentication and are rate-limited
-router.use(requireAuth, intelligenceLimiter);
+// Rate-limit applies to all intelligence routes.
+// requireAuth is applied per-route only where auth is actually needed
+// (Pro-gated and usage-tracked endpoints). Public browsing routes
+// (trending, search, dashboard-stats) are intentionally unauthenticated.
+router.use(intelligenceLimiter);
 
 // ─── AI Product Recommendation ────────────────────────────────────────────────
-router.post("/products/recommendation", trackAnalysis, async (req, res) => {
+router.post("/products/recommendation", requireAuth, trackAnalysis, async (req, res) => {
   try {
     const p = req.body as {
       id?: string;
@@ -113,12 +121,11 @@ Return ONLY valid JSON, no markdown:
 
 // ─── Trending Products ────────────────────────────────────────────────────────
 router.get("/products/trending", async (req, res) => {
+  const country = String(req.query["country"] ?? "US");
+  const category = String(req.query["category"] ?? "all");
+  const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
+  const cacheKey = `trending:${country}:${category}:${limit}`;
   try {
-    const country = String(req.query["country"] ?? "US");
-    const category = String(req.query["category"] ?? "all");
-    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
-
-    const cacheKey = `trending:${country}:${category}:${limit}`;
     const prompt = `You are a professional ecommerce product intelligence analyst with deep knowledge of AliExpress, Amazon, and TikTok Shop trends in ${CURRENT_YEAR}.
 
 Generate a JSON object with ${limit} currently trending dropshipping products for the ${country} market${category !== "all" ? ` in the "${category}" category` : ""}.
@@ -166,12 +173,19 @@ Return ONLY valid JSON (no markdown, no code blocks, no explanation):
     const data = await generateJSON<{ products: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
+    if (err instanceof GeminiRateLimitError) {
+      logger.warn({ retryAfter: err.retryAfterSeconds }, "trending: serving fallback due to rate limit");
+      // Cache fallback briefly so concurrent retries don't hammer Gemini
+      setCached(cacheKey, FALLBACK_TRENDING_PRODUCTS, Math.min(err.retryAfterSeconds + 5, 120));
+      res.json(FALLBACK_TRENDING_PRODUCTS);
+      return;
+    }
     handleIntelError(err, res, "get trending products");
   }
 });
 
 // ─── Daily AI Picks (Pro only) ────────────────────────────────────────────────
-router.get("/products/daily-picks", requirePro, async (req, res) => {
+router.get("/products/daily-picks", requireAuth, requirePro, async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cacheKey = `daily-picks:${today}`;
@@ -232,21 +246,20 @@ function sanitizePromptInput(raw: string, maxLen = 300): string {
 
 // ─── Product Search ───────────────────────────────────────────────────────────
 router.get("/products/search", async (req, res) => {
+  const rawQ = String(req.query["q"] ?? "");
+  if (rawQ.length > 300) {
+    res.status(400).json({ error: "Search query too long (max 300 characters)" });
+    return;
+  }
+  const q = sanitizePromptInput(rawQ);
+  const category = sanitizePromptInput(String(req.query["category"] ?? "all"), 60);
+  const platform = sanitizePromptInput(String(req.query["platform"] ?? "all"), 40);
+  const minScore = Math.max(0, Math.min(100, parseFloat(String(req.query["minScore"] ?? "0")) || 0));
+  const maxPrice = Math.max(0, Math.min(100_000, parseFloat(String(req.query["maxPrice"] ?? "9999")) || 9999));
+  const minProfit = Math.max(0, Math.min(100, parseFloat(String(req.query["minProfit"] ?? "0")) || 0));
+  const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
+  const cacheKey = `search:${q}:${category}:${platform}:${minScore}:${maxPrice}:${minProfit}:${limit}`;
   try {
-    const rawQ = String(req.query["q"] ?? "");
-    if (rawQ.length > 300) {
-      res.status(400).json({ error: "Search query too long (max 300 characters)" });
-      return;
-    }
-    const q = sanitizePromptInput(rawQ);
-    const category = sanitizePromptInput(String(req.query["category"] ?? "all"), 60);
-    const platform = sanitizePromptInput(String(req.query["platform"] ?? "all"), 40);
-    const minScore = Math.max(0, Math.min(100, parseFloat(String(req.query["minScore"] ?? "0")) || 0));
-    const maxPrice = Math.max(0, Math.min(100_000, parseFloat(String(req.query["maxPrice"] ?? "9999")) || 9999));
-    const minProfit = Math.max(0, Math.min(100, parseFloat(String(req.query["minProfit"] ?? "0")) || 0));
-    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
-
-    const cacheKey = `search:${q}:${category}:${platform}:${minScore}:${maxPrice}:${minProfit}:${limit}`;
 
     const prompt = `You are a product intelligence AI. A dropshipper is searching for ecommerce products.
 
@@ -300,12 +313,19 @@ Return ONLY valid JSON:
     );
     res.json(data);
   } catch (err) {
+    if (err instanceof GeminiRateLimitError) {
+      logger.warn({ retryAfter: err.retryAfterSeconds }, "search products: serving fallback due to rate limit");
+      const fallback = { ...FALLBACK_SEARCH_PRODUCTS, total: FALLBACK_SEARCH_PRODUCTS.products.length, query: q };
+      setCached(cacheKey, fallback, Math.min(err.retryAfterSeconds + 5, 120));
+      res.json(fallback);
+      return;
+    }
     handleIntelError(err, res, "search products");
   }
 });
 
 // ─── Trending Ads (Pro only) ──────────────────────────────────────────────────
-router.get("/ads", requirePro, async (req, res) => {
+router.get("/ads", requireAuth, requirePro, async (req, res) => {
   try {
     const platform = String(req.query["platform"] ?? "all");
     const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
@@ -350,7 +370,7 @@ Return ONLY valid JSON:
 });
 
 // ─── Top Competitors (Pro only) ───────────────────────────────────────────────
-router.get("/competitors", requirePro, async (req, res) => {
+router.get("/competitors", requireAuth, requirePro, async (req, res) => {
   try {
     const category = String(req.query["category"] ?? "all");
     const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
@@ -397,9 +417,9 @@ Return ONLY valid JSON:
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
 router.get("/dashboard-stats", async (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const cacheKey = `dashboard-stats:${today}`;
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const cacheKey = `dashboard-stats:${today}`;
 
     const prompt = `Generate realistic ecommerce product intelligence platform dashboard statistics for ${today}.
 
@@ -434,12 +454,18 @@ Make marketInsights array have 4 items with real actionable insights for ${CURRE
     }>(prompt, cacheKey, 3600);
     res.json(data);
   } catch (err) {
+    if (err instanceof GeminiRateLimitError) {
+      logger.warn({ retryAfter: err.retryAfterSeconds }, "dashboard-stats: serving fallback due to rate limit");
+      setCached(cacheKey, FALLBACK_DASHBOARD_STATS, Math.min(err.retryAfterSeconds + 5, 120));
+      res.json(FALLBACK_DASHBOARD_STATS);
+      return;
+    }
     handleIntelError(err, res, "get dashboard stats");
   }
 });
 
 // ─── AI Chat (SSE Streaming) — usage-tracked for free users ──────────────────
-router.post("/chat/stream", trackAnalysis, async (req, res) => {
+router.post("/chat/stream", requireAuth, trackAnalysis, async (req, res) => {
   if (!gemini) {
     res.status(503).json({ error: "GEMINI_API_KEY not configured" });
     return;

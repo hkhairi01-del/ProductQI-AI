@@ -63,14 +63,16 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Close button */}
-        <TouchableOpacity
-          style={[styles.closeBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-          onPress={() => router.back()}
-          activeOpacity={0.8}
-        >
-          <Feather name="x" size={18} color={colors.foreground} />
-        </TouchableOpacity>
+        {/* Close button — only shown when opened on top of the app (not as entry-point) */}
+        {router.canGoBack() && (
+          <TouchableOpacity
+            style={[styles.closeBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={() => router.back()}
+            activeOpacity={0.8}
+          >
+            <Feather name="x" size={18} color={colors.foreground} />
+          </TouchableOpacity>
+        )}
 
         {/* Logo */}
         <View style={styles.logoArea}>
