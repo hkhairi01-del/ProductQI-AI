@@ -154,10 +154,11 @@ router.post("/cancel", async (req, res) => {
 });
 
 // ─── POST /api/subscription/activate-pro ─────────────────────────────────────
-// Dev/admin endpoint: manually activate Pro for testing.
-// Remove or lock behind an admin check before going to production.
+// Admin-only endpoint: manually activate Pro (testing / manual upgrades).
+// Requires the ADMIN_SECRET env var to be set and matched via X-Admin-Secret header.
 router.post("/activate-pro", async (req, res) => {
-  if (process.env.NODE_ENV === "production") {
+  const adminSecret = process.env.ADMIN_SECRET;
+  if (!adminSecret || req.headers["x-admin-secret"] !== adminSecret) {
     res.status(404).json({ error: "Not found" });
     return;
   }

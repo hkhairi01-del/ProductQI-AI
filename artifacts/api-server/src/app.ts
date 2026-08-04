@@ -45,6 +45,10 @@ app.use(
       },
     },
     crossOriginEmbedderPolicy: false,
+    // API is consumed cross-origin by the Expo mobile app; allow cross-origin reads
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    // Allow cross-origin opener for SSE/streaming responses
+    crossOriginOpenerPolicy: false,
   }),
 );
 

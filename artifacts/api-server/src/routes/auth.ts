@@ -6,10 +6,29 @@ import { db, emailVerifications, passwordResets, sessions, users } from "@worksp
 import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../lib/email";
 import { omitPasswordHash, requireAuth, type RequestWithUser } from "../lib/auth";
 import { logger } from "../lib/logger";
-import { signinLimiter, signupLimiter, passwordLimiter, verifyEmailLimiter } from "../middlewares/rateLimiter";
+import { signinLimiter, signupLimiter, passwordLimiter, verifyEmailLimiter, oauthLimiter } from "../middlewares/rateLimiter";
 
 const router = Router();
 const isDev = process.env.NODE_ENV !== "production";
+
+// ─── Apple JWKS cache (avoid round-trip on every login) ───────────────────────
+let _appleJwksKeys: Record<string, unknown>[] = [];
+let _appleJwksFetchedAt = 0;
+const APPLE_JWKS_TTL_MS = 60 * 60 * 1000; // refresh at most once per hour
+
+async function getApplePublicKey(kid: string): Promise<ReturnType<typeof createPublicKey> | null> {
+  const now = Date.now();
+  if (_appleJwksKeys.length === 0 || now - _appleJwksFetchedAt > APPLE_JWKS_TTL_MS) {
+    const res = await fetch("https://appleid.apple.com/auth/keys");
+    if (!res.ok) throw new Error("Failed to fetch Apple JWKS");
+    const { keys } = await res.json() as { keys: Record<string, unknown>[] };
+    _appleJwksKeys = keys;
+    _appleJwksFetchedAt = now;
+  }
+  const jwk = _appleJwksKeys.find((k) => k.kid === kid);
+  if (!jwk) return null;
+  return createPublicKey({ key: jwk, format: "jwk" });
+}
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const VERIFY_MS = 24 * 60 * 60 * 1000;        // 24 hours
@@ -307,7 +326,7 @@ router.post("/change-password", requireAuth, async (req, res) => {
 });
 
 // ─── Google OAuth ─────────────────────────────────────────────────────────────
-router.post("/google", async (req, res) => {
+router.post("/google", oauthLimiter, async (req, res) => {
   try {
     const { idToken } = req.body as { idToken?: string };
     if (!idToken) {
@@ -371,7 +390,7 @@ router.post("/google", async (req, res) => {
 });
 
 // ─── Apple OAuth ──────────────────────────────────────────────────────────────
-router.post("/apple", async (req, res) => {
+router.post("/apple", oauthLimiter, async (req, res) => {
   try {
     const { identityToken, fullName } = req.body as {
       identityToken?: string;
@@ -413,17 +432,12 @@ router.post("/apple", async (req, res) => {
       return;
     }
 
-    // Verify signature against Apple's JWKS
-    const jwksRes = await fetch("https://appleid.apple.com/auth/keys");
-    if (!jwksRes.ok) throw new Error("Failed to fetch Apple JWKS");
-    const { keys } = await jwksRes.json() as { keys: Record<string, unknown>[] };
-    const jwk = keys.find((k: any) => k.kid === header.kid);
-    if (!jwk) {
+    // Verify signature against Apple's JWKS (cached, refreshes at most once/hour)
+    const publicKey = await getApplePublicKey(header.kid);
+    if (!publicKey) {
       res.status(401).json({ error: "Apple signing key not found" });
       return;
     }
-
-    const publicKey = createPublicKey({ key: jwk, format: "jwk" });
     const verifier = createVerify("SHA256");
     verifier.update(`${headerB64}.${payloadB64}`);
     if (!verifier.verify(publicKey, Buffer.from(sigB64, "base64url"))) {

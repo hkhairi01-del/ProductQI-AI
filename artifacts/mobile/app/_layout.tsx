@@ -23,6 +23,25 @@ import type { ApiError } from '@/utils/apiFetch';
 // Set API base URL before any requests — required for Expo (runs outside web proxy)
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 
+// DEV ONLY: if the URL contains ?devToken=<token>&devUser=<jsonencoded>, pre-seed
+// localStorage so the AuthProvider sees a valid session on first mount.
+// This is only used in development for screenshot/testing purposes.
+if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const devToken = params.get('devToken');
+    const devUser = params.get('devUser');
+    if (devToken) {
+      window.localStorage.setItem('productintel:auth_token', devToken);
+    }
+    if (devUser) {
+      window.localStorage.setItem('productintel:auth_user', decodeURIComponent(devUser));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
@@ -60,9 +79,11 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments, router, qc]);
 
-  // While checking stored auth state, show a neutral loading screen
-  // instead of briefly flashing the tabs (which would fire unauthenticated API calls)
-  if (isLoading) {
+  // Only block on the loading spinner when we have no cached user yet.
+  // If a user was read from AsyncStorage, render the tabs optimistically while
+  // the background token-validation request is still in-flight.
+  // This avoids a blank spinner flash on warm loads (and makes screenshots work).
+  if (isLoading && !user) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f0f0f' }}>
         <ActivityIndicator size="large" color="#6c47ff" />

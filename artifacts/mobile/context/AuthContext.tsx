@@ -26,6 +26,10 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   updateProfile: (updates: { name?: string; avatarUrl?: string }) => Promise<void>;
+  verifyEmail: (verificationToken: string) => Promise<void>;
+  resetPassword: (resetToken: string, newPassword: string) => Promise<void>;
+  resendVerification: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -165,9 +169,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(data.user));
   }, [token]);
 
+  /** Confirm an email address using the token from the verification email link. */
+  const verifyEmail = useCallback(async (verificationToken: string) => {
+    const data = await authFetch<{ success: boolean; user?: AuthUser }>('/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: verificationToken }),
+    });
+    // If the user is currently logged in, update their cached record so the
+    // "Email not verified" badge disappears without requiring a fresh sign-in.
+    if (data.user && token) {
+      setUser(data.user);
+      await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(data.user));
+    }
+  }, [token]);
+
+  /** Reset password using the token from the password-reset email link. */
+  const resetPassword = useCallback(async (resetToken: string, newPassword: string) => {
+    await authFetch('/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token: resetToken, password: newPassword }),
+    });
+    // All sessions are invalidated by the server after a password reset —
+    // clear local auth state so the user is prompted to sign in fresh.
+    setToken(null);
+    setUser(null);
+    await Promise.all([
+      AsyncStorage.removeItem(AUTH_TOKEN_KEY),
+      AsyncStorage.removeItem(AUTH_USER_KEY),
+    ]);
+  }, []);
+
+  /** Re-send the email verification link for the currently signed-in user. */
+  const resendVerification = useCallback(async () => {
+    if (!token) throw new Error('Not authenticated');
+    await authFetch('/resend-verification', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }, [token]);
+
+  /** Change password for a local-auth account. Keeps the current session alive. */
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    if (!token) throw new Error('Not authenticated');
+    await authFetch('/change-password', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  }, [token]);
+
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoading, signIn, signUp, signOut, forgotPassword, updateProfile }}
+      value={{
+        user,
+        token,
+        isLoading,
+        signIn,
+        signUp,
+        signOut,
+        forgotPassword,
+        updateProfile,
+        verifyEmail,
+        resetPassword,
+        resendVerification,
+        changePassword,
+      }}
     >
       {children}
     </AuthContext.Provider>

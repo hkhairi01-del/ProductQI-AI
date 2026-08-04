@@ -60,3 +60,16 @@ export const intelligenceLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many AI requests — slow down and try again shortly." },
 });
+
+/**
+ * OAuth limiter: 10 attempts per 15 minutes per IP.
+ * Covers Google and Apple social sign-in routes.
+ */
+export const oauthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { error: "Too many OAuth attempts — try again in 15 minutes." },
+});

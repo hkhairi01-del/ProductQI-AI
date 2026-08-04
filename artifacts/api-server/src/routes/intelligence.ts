@@ -8,6 +8,8 @@ import {
   FALLBACK_DASHBOARD_STATS,
   FALLBACK_TRENDING_PRODUCTS,
   FALLBACK_SEARCH_PRODUCTS,
+  FALLBACK_ADS,
+  FALLBACK_COMPETITORS,
 } from "../lib/fallbackData";
 
 /** Helper: returns 503 for rate-limit errors, 500 for everything else. */
@@ -125,6 +127,13 @@ router.get("/products/trending", async (req, res) => {
   const category = String(req.query["category"] ?? "all");
   const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
   const cacheKey = `trending:${country}:${category}:${limit}`;
+
+  // Serve fallback immediately when API key is not configured
+  if (!gemini) {
+    res.json(FALLBACK_TRENDING_PRODUCTS);
+    return;
+  }
+
   try {
     const prompt = `You are a professional ecommerce product intelligence analyst with deep knowledge of AliExpress, Amazon, and TikTok Shop trends in ${CURRENT_YEAR}.
 
@@ -326,11 +335,16 @@ Return ONLY valid JSON:
 
 // ─── Trending Ads (Pro only) ──────────────────────────────────────────────────
 router.get("/ads", requireAuth, requirePro, async (req, res) => {
-  try {
-    const platform = String(req.query["platform"] ?? "all");
-    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
-    const cacheKey = `ads:${platform}:${limit}`;
+  const platform = String(req.query["platform"] ?? "all");
+  const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
+  const cacheKey = `ads:${platform}:${limit}`;
 
+  if (!gemini) {
+    res.json(FALLBACK_ADS);
+    return;
+  }
+
+  try {
     const prompt = `You are an ad intelligence analyst. Generate ${limit} currently running viral ecommerce ads${platform !== "all" ? ` on ${platform}` : " across Facebook, TikTok, and Instagram"}.
 
 These should be REAL ad types you know advertisers run for dropshipping products in ${CURRENT_YEAR}: beauty gadgets, home products, fitness tools, pet products, etc.
@@ -365,16 +379,28 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ ads: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
+    if (err instanceof GeminiRateLimitError) {
+      logger.warn({ retryAfter: err.retryAfterSeconds }, "ads: serving fallback due to rate limit");
+      setCached(cacheKey, FALLBACK_ADS, Math.min(err.retryAfterSeconds + 5, 120));
+      res.json(FALLBACK_ADS);
+      return;
+    }
     handleIntelError(err, res, "get ads");
   }
 });
 
 // ─── Top Competitors (Pro only) ───────────────────────────────────────────────
 router.get("/competitors", requireAuth, requirePro, async (req, res) => {
+  const category = String(req.query["category"] ?? "all");
+  const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
+  const cacheKey = `competitors:${category}:${limit}`;
+
+  if (!gemini) {
+    res.json(FALLBACK_COMPETITORS);
+    return;
+  }
+
   try {
-    const category = String(req.query["category"] ?? "all");
-    const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
-    const cacheKey = `competitors:${category}:${limit}`;
 
     const prompt = `You are a competitor intelligence analyst for ecommerce. Generate data for ${limit} successful Shopify dropshipping stores${category !== "all" ? ` in the "${category}" niche` : ""}.
 
@@ -411,6 +437,12 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ competitors: unknown[] }>(prompt, cacheKey, 900);
     res.json(data);
   } catch (err) {
+    if (err instanceof GeminiRateLimitError) {
+      logger.warn({ retryAfter: err.retryAfterSeconds }, "competitors: serving fallback due to rate limit");
+      setCached(cacheKey, FALLBACK_COMPETITORS, Math.min(err.retryAfterSeconds + 5, 120));
+      res.json(FALLBACK_COMPETITORS);
+      return;
+    }
     handleIntelError(err, res, "get competitors");
   }
 });
@@ -419,6 +451,13 @@ Return ONLY valid JSON:
 router.get("/dashboard-stats", async (req, res) => {
   const today = new Date().toISOString().slice(0, 10);
   const cacheKey = `dashboard-stats:${today}`;
+
+  // Serve fallback immediately when API key is not configured
+  if (!gemini) {
+    res.json(FALLBACK_DASHBOARD_STATS);
+    return;
+  }
+
   try {
 
     const prompt = `Generate realistic ecommerce product intelligence platform dashboard statistics for ${today}.

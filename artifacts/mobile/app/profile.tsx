@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
@@ -22,17 +23,29 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, resendVerification, changePassword } = useAuth();
   const { savedProducts, trackedCompetitorIds } = useApp();
-  const { subscription, isPro, usage } = useSubscription();
+  const { subscription, isPro } = useSubscription();
   const [signingOut, setSigningOut] = useState(false);
+
+  // Resend verification
+  const [resending, setResending] = useState(false);
+  const [resentDone, setResentDone] = useState(false);
+
+  // Change password
+  const [showChangePw, setShowChangePw] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [newPwConfirm, setNewPwConfirm] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState(false);
 
   const handleSignOut = () => {
     if (Platform.OS === 'web') {
       // eslint-disable-next-line no-alert
-      if (window.confirm('Are you sure you want to sign out?')) {
-        doSignOut();
-      }
+      if (window.confirm('Are you sure you want to sign out?')) doSignOut();
       return;
     }
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -48,6 +61,50 @@ export default function ProfileScreen() {
       router.back();
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResending(true);
+    try {
+      await resendVerification();
+      setResentDone(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend verification';
+      Alert.alert('Error', msg);
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setPwError(null);
+    setPwSuccess(false);
+    if (!currentPw || !newPw || !newPwConfirm) {
+      setPwError('All fields are required.');
+      return;
+    }
+    if (newPw.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPw !== newPwConfirm) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+    setChangingPw(true);
+    try {
+      await changePassword(currentPw, newPw);
+      setPwSuccess(true);
+      setCurrentPw('');
+      setNewPw('');
+      setNewPwConfirm('');
+      setShowChangePw(false);
+      Alert.alert('Success', 'Your password has been updated.');
+    } catch (err: unknown) {
+      setPwError(err instanceof Error ? err.message : 'Password change failed.');
+    } finally {
+      setChangingPw(false);
     }
   };
 
@@ -85,10 +142,38 @@ export default function ProfileScreen() {
               {user.name || 'No name set'}
             </Text>
             <Text style={[styles.email, { color: colors.mutedForeground }]}>{user.email}</Text>
+
+            {/* Email verification banner */}
             {!user.emailVerified && (
-              <View style={[styles.unverifiedBadge, { backgroundColor: `${colors.warning}22`, borderColor: `${colors.warning}44` }]}>
-                <Feather name="alert-triangle" size={12} color={colors.warning} />
-                <Text style={[styles.unverifiedText, { color: colors.warning }]}>Email not verified</Text>
+              <View
+                style={[
+                  styles.verifyBanner,
+                  { backgroundColor: `${colors.warning}14`, borderColor: `${colors.warning}38` },
+                ]}
+              >
+                <Feather name="alert-triangle" size={14} color={colors.warning} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.verifyTitle, { color: colors.warning }]}>Email not verified</Text>
+                  <Text style={[styles.verifyDesc, { color: colors.mutedForeground }]}>
+                    {resentDone
+                      ? 'Verification email sent — check your inbox.'
+                      : 'Check your inbox or resend the link.'}
+                  </Text>
+                </View>
+                {!resentDone && (
+                  <TouchableOpacity
+                    style={[styles.resendBtn, { borderColor: `${colors.warning}55` }]}
+                    onPress={handleResendVerification}
+                    disabled={resending}
+                    activeOpacity={0.75}
+                  >
+                    {resending ? (
+                      <ActivityIndicator size="small" color={colors.warning} />
+                    ) : (
+                      <Text style={[styles.resendText, { color: colors.warning }]}>Resend</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>
@@ -117,7 +202,6 @@ export default function ProfileScreen() {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SUBSCRIPTION</Text>
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {/* Plan badge row */}
               <View style={[styles.row, { borderBottomColor: colors.border }]}>
                 <View style={[styles.rowIcon, { backgroundColor: isPro ? `${colors.warning}22` : colors.secondary }]}>
                   <Feather name={isPro ? 'zap' : 'user'} size={15} color={isPro ? colors.warning : colors.mutedForeground} />
@@ -145,8 +229,6 @@ export default function ProfileScreen() {
                   </TouchableOpacity>
                 )}
               </View>
-
-              {/* Usage meter */}
               <View style={[styles.usageRow, { borderBottomColor: 'transparent' }]}>
                 <UsageMeter compact={false} />
               </View>
@@ -168,7 +250,7 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               </View>
-              <View style={styles.row}>
+              <View style={[styles.row, { borderBottomColor: colors.border, borderBottomWidth: user.provider === 'local' ? 1 : 0 }]}>
                 <View style={[styles.rowIcon, { backgroundColor: colors.secondary }]}>
                   <Feather name="mail" size={15} color={colors.mutedForeground} />
                 </View>
@@ -177,6 +259,116 @@ export default function ProfileScreen() {
                   <Text style={[styles.rowValue, { color: colors.foreground }]}>{user.email}</Text>
                 </View>
               </View>
+
+              {/* Change password — only for local-auth accounts */}
+              {user.provider === 'local' && (
+                <>
+                  <TouchableOpacity
+                    style={[styles.row, { borderBottomColor: 'transparent' }]}
+                    onPress={() => { setShowChangePw((v) => !v); setPwError(null); setPwSuccess(false); }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.rowIcon, { backgroundColor: colors.secondary }]}>
+                      <Feather name="lock" size={15} color={colors.mutedForeground} />
+                    </View>
+                    <View style={styles.rowContent}>
+                      <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Password</Text>
+                      <Text style={[styles.rowValue, { color: colors.foreground }]}>
+                        {pwSuccess ? 'Password updated ✓' : 'Tap to change'}
+                      </Text>
+                    </View>
+                    <Feather
+                      name={showChangePw ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color={colors.mutedForeground}
+                    />
+                  </TouchableOpacity>
+
+                  {showChangePw && (
+                    <View style={[styles.changePwPanel, { borderTopColor: colors.border }]}>
+                      {/* Current password */}
+                      <View style={styles.field}>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Current password</Text>
+                        <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+                          <TextInput
+                            style={[styles.input, { color: colors.foreground }]}
+                            value={currentPw}
+                            onChangeText={setCurrentPw}
+                            placeholder="••••••••"
+                            placeholderTextColor={colors.mutedForeground}
+                            secureTextEntry={!showPw}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                          />
+                          <TouchableOpacity onPress={() => setShowPw((v) => !v)} activeOpacity={0.7}>
+                            <Feather name={showPw ? 'eye-off' : 'eye'} size={15} color={colors.mutedForeground} />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+
+                      {/* New password */}
+                      <View style={styles.field}>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>New password</Text>
+                        <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+                          <TextInput
+                            style={[styles.input, { color: colors.foreground }]}
+                            value={newPw}
+                            onChangeText={setNewPw}
+                            placeholder="Min. 8 characters"
+                            placeholderTextColor={colors.mutedForeground}
+                            secureTextEntry={!showPw}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                          />
+                        </View>
+                      </View>
+
+                      {/* Confirm new password */}
+                      <View style={styles.field}>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Confirm new password</Text>
+                        <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+                          <TextInput
+                            style={[styles.input, { color: colors.foreground }]}
+                            value={newPwConfirm}
+                            onChangeText={setNewPwConfirm}
+                            placeholder="Repeat new password"
+                            placeholderTextColor={colors.mutedForeground}
+                            secureTextEntry={!showPw}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            returnKeyType="done"
+                            onSubmitEditing={handleChangePassword}
+                          />
+                        </View>
+                      </View>
+
+                      {/* Error */}
+                      {pwError && (
+                        <View style={[styles.errorBox, { backgroundColor: `${colors.destructive}14`, borderColor: `${colors.destructive}38` }]}>
+                          <Feather name="alert-circle" size={13} color={colors.destructive} />
+                          <Text style={[styles.errorText, { color: colors.destructive }]}>{pwError}</Text>
+                        </View>
+                      )}
+
+                      {/* Submit */}
+                      <TouchableOpacity
+                        style={[styles.changePwBtn, { backgroundColor: colors.primary, opacity: changingPw ? 0.7 : 1 }]}
+                        onPress={handleChangePassword}
+                        disabled={changingPw}
+                        activeOpacity={0.85}
+                      >
+                        {changingPw ? (
+                          <ActivityIndicator size="small" color={colors.primaryForeground} />
+                        ) : (
+                          <Text style={[styles.changePwBtnText, { color: colors.primaryForeground }]}>
+                            Update Password
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
+              )}
             </View>
           </View>
 
@@ -245,7 +437,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
-  avatarSection: { alignItems: 'center', gap: 8, marginBottom: 28 },
+  avatarSection: { alignItems: 'center', gap: 8, marginBottom: 24 },
   avatar: {
     width: 80,
     height: 80,
@@ -258,17 +450,27 @@ const styles = StyleSheet.create({
   avatarInitial: { fontSize: 32, fontFamily: 'Inter_700Bold' },
   displayName: { fontSize: 20, fontFamily: 'Inter_700Bold' },
   email: { fontSize: 14, fontFamily: 'Inter_400Regular' },
-  unverifiedBadge: {
+  verifyBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    gap: 10,
+    width: '100%',
+    borderRadius: 12,
     borderWidth: 1,
-    marginTop: 4,
+    padding: 12,
+    marginTop: 6,
   },
-  unverifiedText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  verifyTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  verifyDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 1 },
+  resendBtn: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minWidth: 64,
+    alignItems: 'center',
+  },
+  resendText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   statsRow: {
     flexDirection: 'row',
     borderWidth: 1,
@@ -300,6 +502,40 @@ const styles = StyleSheet.create({
   rowContent: { flex: 1, gap: 2 },
   rowLabel: { fontSize: 11, fontFamily: 'Inter_500Medium' },
   rowValue: { fontSize: 14, fontFamily: 'Inter_500Medium' },
+  changePwPanel: {
+    borderTopWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  field: { gap: 6 },
+  fieldLabel: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  input: { flex: 1, fontSize: 14, fontFamily: 'Inter_400Regular' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 10,
+  },
+  errorText: { flex: 1, fontSize: 12, fontFamily: 'Inter_500Medium' },
+  changePwBtn: {
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  changePwBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold' },
   signOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
