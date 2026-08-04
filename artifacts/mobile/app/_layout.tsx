@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { FirebaseAuthProvider } from '@/context/FirebaseAuthContext';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
 import { setBaseUrl } from '@workspace/api-client-react';
 import {
@@ -131,13 +132,15 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
-              <AuthProvider>
-                <SubscriptionProvider>
-                  <AppProvider>
-                    <RootLayoutNav />
-                  </AppProvider>
-                </SubscriptionProvider>
-              </AuthProvider>
+              <FirebaseAuthProvider>
+                <AuthProvider>
+                  <SubscriptionProvider>
+                    <AppProvider>
+                      <RootLayoutNav />
+                    </AppProvider>
+                  </SubscriptionProvider>
+                </AuthProvider>
+              </FirebaseAuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

@@ -15,19 +15,30 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
+import { useFirebaseAuth } from '@/context/FirebaseAuthContext';
 
 export default function RegisterScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signUp } = useAuth();
+  const { signInWithGoogle, signInWithApple } = useFirebaseAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<'google' | 'apple' | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const navigateAfterAuth = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
 
   const handleRegister = async () => {
     if (!email.trim() || !password) {
@@ -42,18 +53,47 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await signUp(email.trim(), password, name.trim() || undefined);
-      // Use replace so the auth screen is not in the back stack
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/');
-      }
+      navigateAfterAuth();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setSocialLoading('google');
+    try {
+      await signInWithGoogle();
+      navigateAfterAuth();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Google sign-in failed';
+      if (!message.toLowerCase().includes('cancel')) {
+        setError(message);
+      }
+    } finally {
+      setSocialLoading(null);
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    setError(null);
+    setSocialLoading('apple');
+    try {
+      await signInWithApple();
+      navigateAfterAuth();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Apple sign-in failed';
+      if (!message.toLowerCase().includes('cancel') && !message.includes('ERR_CANCELED')) {
+        setError(message);
+      }
+    } finally {
+      setSocialLoading(null);
+    }
+  };
+
+  const isBusy = loading || socialLoading !== null;
 
   return (
     <KeyboardAvoidingView
@@ -176,10 +216,10 @@ export default function RegisterScreen() {
           <TouchableOpacity
             style={[
               styles.primaryBtn,
-              { backgroundColor: loading ? colors.secondary : colors.primary },
+              { backgroundColor: isBusy ? colors.secondary : colors.primary },
             ]}
             onPress={handleRegister}
-            disabled={loading}
+            disabled={isBusy}
             activeOpacity={0.85}
           >
             {loading ? (
@@ -191,7 +231,54 @@ export default function RegisterScreen() {
             )}
           </TouchableOpacity>
 
-          {/* Divider */}
+          {/* Divider — social */}
+          <View style={styles.divider}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or continue with</Text>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          </View>
+
+          {/* Google Sign-In */}
+          <TouchableOpacity
+            style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
+            onPress={handleGoogleSignIn}
+            disabled={isBusy}
+            activeOpacity={0.85}
+          >
+            {socialLoading === 'google' ? (
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+            ) : (
+              <>
+                <Feather name="chrome" size={18} color={colors.foreground} />
+                <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          {/* Apple Sign-In — iOS only */}
+          {Platform.OS === 'ios' && (
+            <TouchableOpacity
+              style={[styles.socialBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
+              onPress={handleAppleSignIn}
+              disabled={isBusy}
+              activeOpacity={0.85}
+            >
+              {socialLoading === 'apple' ? (
+                <ActivityIndicator size="small" color={colors.mutedForeground} />
+              ) : (
+                <>
+                  <Feather name="command" size={18} color={colors.foreground} />
+                  <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
+                    Continue with Apple
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {/* Divider — sign in */}
           <View style={styles.divider}>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
             <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>already have an account?</Text>
@@ -280,6 +367,16 @@ const styles = StyleSheet.create({
   },
   dividerLine: { flex: 1, height: 1 },
   dividerText: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  socialBtn: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  socialBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
   secondaryBtn: {
     height: 52,
     borderRadius: 14,

@@ -15,7 +15,8 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.productintel.ai"
+      "bundleIdentifier": "com.productintel.ai",
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {},
     "web": {
@@ -29,7 +30,9 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@react-native-google-signin/google-signin",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,
