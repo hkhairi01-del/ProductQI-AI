@@ -10,9 +10,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
+import { getApiErrorMessage } from '@/utils/errorMessage';
 import { useProductSearch } from '@/hooks/useProducts';
 import { SearchBar } from '@/components/SearchBar';
-import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { ProductCard } from '@/components/ProductCard';
 import { FilterSheet } from '@/components/FilterSheet';
 import { CategoryPills } from '@/components/CategoryPills';
@@ -42,7 +42,7 @@ export default function DiscoverScreen() {
   const [filters, setFilters] = useState<ProductFilters>(DEFAULT_FILTERS);
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  const { data, isLoading, refetch, isFetching, isError } = useProductSearch(submittedQuery, {
+  const { data, isLoading, refetch, isFetching, isError, error } = useProductSearch(submittedQuery, {
     ...filters,
     category: selectedCategory,
   });
@@ -93,7 +93,6 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Results header */}
-      {data?.isSampleData && <SampleDataBanner />}
       <View style={styles.resultsHeader}>
         <SectionHeader
           title={submittedQuery === 'trending dropshipping products' ? t('discover.all_products') : t('discover.results_for', { query: submittedQuery })}
@@ -117,7 +116,7 @@ export default function DiscoverScreen() {
           <Feather name="wifi-off" size={40} color={colors.destructive} />
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('discover.error_title')}</Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            {t('discover.error_description')}
+            {getApiErrorMessage(error)}
           </Text>
         </View>
       );

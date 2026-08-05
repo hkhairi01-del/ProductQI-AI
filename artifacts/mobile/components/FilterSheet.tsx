@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import type { ProductFilters, FilterPlatform, FilterSaturation } from '@/types';
 
@@ -20,27 +21,23 @@ interface Props {
   onApply: (filters: ProductFilters) => void;
 }
 
-const PLATFORMS: { value: FilterPlatform; label: string }[] = [
-  { value: 'all', label: 'All Platforms' },
-  { value: 'aliexpress', label: 'AliExpress' },
-  { value: 'amazon', label: 'Amazon' },
-  { value: 'shopify', label: 'Shopify' },
-  { value: 'tiktok', label: 'TikTok Shop' },
-];
+const PLATFORM_VALUES: FilterPlatform[] = ['all', 'aliexpress', 'amazon', 'shopify', 'tiktok'];
+const PLATFORM_DISPLAY: Record<FilterPlatform, string> = {
+  all: '', // filled at render time
+  aliexpress: 'AliExpress',
+  amazon: 'Amazon',
+  shopify: 'Shopify',
+  tiktok: 'TikTok Shop',
+};
 
-const SATURATION_OPTS: { value: FilterSaturation; label: string; desc: string }[] = [
-  { value: 'all', label: 'Any', desc: '' },
-  { value: 'low', label: 'Low', desc: 'Few competitors' },
-  { value: 'medium', label: 'Medium', desc: 'Moderate competition' },
-  { value: 'high', label: 'High', desc: 'Saturated market' },
-];
-
+const SATURATION_VALUES: FilterSaturation[] = ['all', 'low', 'medium', 'high'];
 const AI_SCORE_OPTIONS = [0, 40, 60, 70, 80];
 const MIN_PROFIT_OPTIONS = [0, 30, 50, 60, 70];
 
 export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const [local, setLocal] = useState<ProductFilters>(filters);
 
   // Sync local state every time the sheet opens so stale selections aren't shown
@@ -69,6 +66,29 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
 
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
 
+  const platforms: { value: FilterPlatform; label: string }[] = [
+    { value: 'all', label: t('filter.all_platforms') },
+    { value: 'aliexpress', label: PLATFORM_DISPLAY.aliexpress },
+    { value: 'amazon', label: PLATFORM_DISPLAY.amazon },
+    { value: 'shopify', label: PLATFORM_DISPLAY.shopify },
+    { value: 'tiktok', label: PLATFORM_DISPLAY.tiktok },
+  ];
+
+  const saturationOpts: { value: FilterSaturation; label: string; desc: string }[] = [
+    { value: 'all', label: t('filter.any'), desc: '' },
+    { value: 'low', label: t('filter.all') === 'All' ? 'Low' : t('filter.all'), desc: t('filter.few_competitors') },
+    { value: 'medium', label: 'Medium', desc: t('filter.moderate_competition') },
+    { value: 'high', label: 'High', desc: t('filter.saturated_market') },
+  ];
+
+  // Build saturation labels from i18n
+  const satLabels: Record<FilterSaturation, string> = {
+    all: t('filter.any'),
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+  };
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.sheet, { backgroundColor: colors.background }]}>
@@ -80,9 +100,9 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <TouchableOpacity onPress={reset} activeOpacity={0.7}>
-            <Text style={[styles.resetText, { color: colors.mutedForeground }]}>Reset</Text>
+            <Text style={[styles.resetText, { color: colors.mutedForeground }]}>{t('filter.reset')}</Text>
           </TouchableOpacity>
-          <Text style={[styles.title, { color: colors.foreground }]}>Filters</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>{t('filter.title')}</Text>
           <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
             <Feather name="x" size={22} color={colors.foreground} />
           </TouchableOpacity>
@@ -91,9 +111,9 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {/* Platform */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Platform</Text>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('filter.platform')}</Text>
             <View style={styles.optionGrid}>
-              {PLATFORMS.map((p) => (
+              {platforms.map((p) => (
                 <TouchableOpacity
                   key={p.value}
                   style={[
@@ -117,7 +137,7 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
           {/* Min AI Score */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              Minimum AI Score
+              {t('filter.minimum_ai_score')}
             </Text>
             <View style={styles.optionRow}>
               {AI_SCORE_OPTIONS.map((score) => (
@@ -134,7 +154,7 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
                   activeOpacity={0.75}
                 >
                   <Text style={[styles.scoreText, { color: local.minAiScore === score ? colors.primaryForeground : colors.foreground }]}>
-                    {score === 0 ? 'Any' : `${score}+`}
+                    {score === 0 ? t('filter.any') : `${score}+`}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -144,7 +164,7 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
           {/* Min Profit Margin */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              Min Profit Margin
+              {t('filter.min_profit_margin')}
             </Text>
             <View style={styles.optionRow}>
               {MIN_PROFIT_OPTIONS.map((p) => (
@@ -161,7 +181,7 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
                   activeOpacity={0.75}
                 >
                   <Text style={[styles.scoreText, { color: local.minProfit === p ? colors.primaryForeground : colors.foreground }]}>
-                    {p === 0 ? 'Any' : `${p}%+`}
+                    {p === 0 ? t('filter.any') : `${p}%+`}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -171,10 +191,10 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
           {/* Saturation */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              Market Saturation
+              {t('filter.market_saturation')}
             </Text>
             <View style={styles.optionRow}>
-              {SATURATION_OPTS.map((s) => (
+              {saturationOpts.map((s) => (
                 <TouchableOpacity
                   key={s.value}
                   style={[
@@ -206,7 +226,7 @@ export function FilterSheet({ visible, onClose, filters, onApply }: Props) {
             onPress={apply}
             activeOpacity={0.85}
           >
-            <Text style={[styles.applyText, { color: colors.primaryForeground }]}>Apply Filters</Text>
+            <Text style={[styles.applyText, { color: colors.primaryForeground }]}>{t('filter.apply')}</Text>
           </TouchableOpacity>
         </View>
       </View>

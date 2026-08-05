@@ -12,6 +12,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 
@@ -19,6 +20,7 @@ export default function ForgotPasswordScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { forgotPassword } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -28,7 +30,7 @@ export default function ForgotPasswordScreen() {
 
   const handleSend = async () => {
     if (!email.trim()) {
-      setError('Email is required');
+      setError(t('auth.forgot_password.errors.email_required'));
       return;
     }
     setError(null);
@@ -37,7 +39,7 @@ export default function ForgotPasswordScreen() {
       await forgotPassword(email.trim());
       setSent(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Request failed');
+      setError(err instanceof Error ? err.message : t('auth.forgot_password.errors.request_failed'));
     } finally {
       setLoading(false);
     }
@@ -69,9 +71,11 @@ export default function ForgotPasswordScreen() {
             <View style={[styles.successIcon, { backgroundColor: `${colors.success}22` }]}>
               <Feather name="mail" size={32} color={colors.success} />
             </View>
-            <Text style={[styles.successTitle, { color: colors.foreground }]}>Check your inbox</Text>
+            <Text style={[styles.successTitle, { color: colors.foreground }]}>
+              {t('auth.forgot_password.success_title')}
+            </Text>
             <Text style={[styles.successDesc, { color: colors.mutedForeground }]}>
-              If an account exists for {email.trim()}, you will receive a password reset link shortly.
+              {t('auth.forgot_password.success_message', { email: email.trim() })}
             </Text>
             <TouchableOpacity
               style={[styles.primaryBtn, { backgroundColor: colors.primary, marginTop: 24 }]}
@@ -79,7 +83,7 @@ export default function ForgotPasswordScreen() {
               activeOpacity={0.85}
             >
               <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-                Back to Sign In
+                {t('auth.forgot_password.back_btn')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -90,21 +94,23 @@ export default function ForgotPasswordScreen() {
               <View style={[styles.headerIcon, { backgroundColor: `${colors.primary}22` }]}>
                 <Feather name="key" size={28} color={colors.primary} />
               </View>
-              <Text style={[styles.title, { color: colors.foreground }]}>Reset Password</Text>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {t('auth.forgot_password.title')}
+              </Text>
               <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-                Enter your email and we will send you a reset link.
+                {t('auth.forgot_password.description')}
               </Text>
             </View>
 
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.foreground }]}>Email</Text>
+              <Text style={[styles.label, { color: colors.foreground }]}>{t('common.email')}</Text>
               <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                 <Feather name="mail" size={16} color={colors.mutedForeground} />
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="you@example.com"
+                  placeholder={t('auth.forgot_password.email_placeholder')}
                   placeholderTextColor={colors.mutedForeground}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -137,7 +143,7 @@ export default function ForgotPasswordScreen() {
                 <ActivityIndicator size="small" color={colors.mutedForeground} />
               ) : (
                 <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-                  Send Reset Link
+                  {t('auth.forgot_password.submit_btn')}
                 </Text>
               )}
             </TouchableOpacity>
@@ -148,7 +154,9 @@ export default function ForgotPasswordScreen() {
               activeOpacity={0.7}
             >
               <Feather name="arrow-left" size={14} color={colors.mutedForeground} />
-              <Text style={[styles.backText, { color: colors.mutedForeground }]}>Back to Sign In</Text>
+              <Text style={[styles.backText, { color: colors.mutedForeground }]}>
+                {t('auth.forgot_password.back_btn')}
+              </Text>
             </TouchableOpacity>
           </View>
         )}

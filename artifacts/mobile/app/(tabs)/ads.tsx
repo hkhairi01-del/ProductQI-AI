@@ -17,8 +17,8 @@ import { useAds } from '@/hooks/useAds';
 import { AdCard } from '@/components/AdCard';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
-import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { getApiErrorMessage } from '@/utils/errorMessage';
 import type { Ad } from '@/types';
 
 type Platform_Filter = 'all' | 'facebook' | 'tiktok' | 'instagram';
@@ -39,7 +39,7 @@ export default function AdsScreen() {
   const [platform, setPlatform] = useState<Platform_Filter>('all');
 
   // Only fetch if user has Pro access
-  const { data, isLoading, isFetching, refetch, isError } = useAds(platform);
+  const { data, isLoading, isFetching, refetch, isError, error } = useAds(platform);
   const ads = data?.ads ?? [];
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -58,7 +58,6 @@ export default function AdsScreen() {
 
       {/* AI data disclaimer */}
       <AIDisclaimerNote variant="inline" />
-      {data?.isSampleData && <SampleDataBanner />}
 
       {/* Platform Tabs */}
       <View style={[styles.platformTabs, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
@@ -147,7 +146,7 @@ export default function AdsScreen() {
           <Feather name="wifi-off" size={40} color={colors.destructive} />
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('ads.error_title')}</Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            {t('errors.network')}
+            {getApiErrorMessage(error)}
           </Text>
         </View>
       );

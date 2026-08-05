@@ -1,29 +1,63 @@
 import { Router } from "express";
 import { logger } from "../lib/logger";
-import { generateJSON, gemini, GeminiRateLimitError, getCached, setCached } from "../lib/gemini";
+import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
 import { requireAuth } from "../lib/auth";
 import { intelligenceLimiter } from "../middlewares/rateLimiter";
 import { requirePro, trackAnalysis } from "../middlewares/planGuard";
-import {
-  FALLBACK_DASHBOARD_STATS,
-  FALLBACK_TRENDING_PRODUCTS,
-  FALLBACK_SEARCH_PRODUCTS,
-  FALLBACK_ADS,
-  FALLBACK_COMPETITORS,
-} from "../lib/fallbackData";
 
-/** Helper: returns 503 for rate-limit errors, 500 for everything else. */
+/**
+ * Classify a Gemini error into a user-facing message and HTTP status.
+ * Never falls back to sample data — surfaces the real failure.
+ */
 function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
   if (err instanceof GeminiRateLimitError) {
     logger.warn({ retryAfter: err.retryAfterSeconds }, `${context}: rate limited`);
     res.status(503).set("Retry-After", String(err.retryAfterSeconds)).json({
-      error: "AI service is temporarily unavailable due to rate limits. Please try again shortly.",
+      error: "AI quota exceeded. The free-tier daily limit has been reached. Please try again later.",
+      code: "RATE_LIMIT",
       retryAfter: err.retryAfterSeconds,
     });
-  } else {
-    logger.error({ err }, `${context} failed`);
-    res.status(500).json({ error: `Failed to ${context.toLowerCase()}` });
+    return;
   }
+
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (msg.includes("GEMINI_API_KEY") || msg.includes("API key")) {
+    logger.error({ err }, `${context}: invalid or missing API key`);
+    res.status(503).json({
+      error: "AI service is not configured. The API key is missing or invalid.",
+      code: "API_KEY_ERROR",
+    });
+    return;
+  }
+
+  if (msg.includes("network") || msg.includes("ECONNREFUSED") || msg.includes("fetch")) {
+    logger.error({ err }, `${context}: network error`);
+    res.status(503).json({
+      error: "AI service is unreachable. Please check your network connection and try again.",
+      code: "NETWORK_ERROR",
+    });
+    return;
+  }
+
+  logger.error({ err }, `${context} failed`);
+  res.status(500).json({
+    error: `AI service error: ${msg}`,
+    code: "AI_ERROR",
+  });
+}
+
+/** Return 503 immediately when the Gemini client is not initialised. */
+function requireGemini(res: import("express").Response, context: string): boolean {
+  if (!gemini) {
+    res.status(503).json({
+      error: "AI service is not configured. The GEMINI_API_KEY secret is missing.",
+      code: "API_KEY_ERROR",
+    });
+    logger.warn(`${context}: GEMINI_API_KEY not set`);
+    return false;
+  }
+  return true;
 }
 
 const router = Router();
@@ -51,6 +85,7 @@ function str(v: unknown, maxLen: number): string | undefined {
 }
 
 router.post("/products/recommendation", requireAuth, trackAnalysis, async (req, res) => {
+  if (!requireGemini(res, "product recommendation")) return;
   try {
     const raw = req.body as {
       id?: string;
@@ -159,16 +194,12 @@ Return ONLY valid JSON, no markdown:
 
 // ─── Trending Products ────────────────────────────────────────────────────────
 router.get("/products/trending", async (req, res) => {
+  if (!requireGemini(res, "trending products")) return;
+
   const country = String(req.query["country"] ?? "US");
   const category = String(req.query["category"] ?? "all");
   const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
   const cacheKey = `trending:${country}:${category}:${limit}`;
-
-  // Serve fallback immediately when API key is not configured
-  if (!gemini) {
-    res.json(FALLBACK_TRENDING_PRODUCTS);
-    return;
-  }
 
   try {
     const prompt = `You are a professional ecommerce product intelligence analyst with deep knowledge of AliExpress, Amazon, and TikTok Shop trends in ${CURRENT_YEAR}.
@@ -218,25 +249,13 @@ Return ONLY valid JSON (no markdown, no code blocks, no explanation):
     const data = await generateJSON<{ products: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
-    if (err instanceof GeminiRateLimitError) {
-      logger.warn({ retryAfter: err.retryAfterSeconds }, "trending: serving fallback due to rate limit");
-      // Cache fallback briefly so concurrent retries don't hammer Gemini
-      setCached(cacheKey, FALLBACK_TRENDING_PRODUCTS, Math.min(err.retryAfterSeconds + 5, 120));
-      res.json(FALLBACK_TRENDING_PRODUCTS);
-      return;
-    }
     handleIntelError(err, res, "get trending products");
   }
 });
 
 // ─── Daily AI Picks (Pro only) ────────────────────────────────────────────────
 router.get("/products/daily-picks", requireAuth, requirePro, async (req, res) => {
-  if (!gemini) {
-    res.status(503).json({
-      error: "AI service is not configured. Please set the GEMINI_API_KEY environment variable.",
-    });
-    return;
-  }
+  if (!requireGemini(res, "daily picks")) return;
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cacheKey = `daily-picks:${today}`;
@@ -297,6 +316,8 @@ function sanitizePromptInput(raw: string, maxLen = 300): string {
 
 // ─── Product Search ───────────────────────────────────────────────────────────
 router.get("/products/search", async (req, res) => {
+  if (!requireGemini(res, "product search")) return;
+
   const rawQ = String(req.query["q"] ?? "");
   if (rawQ.length > 300) {
     res.status(400).json({ error: "Search query too long (max 300 characters)" });
@@ -364,27 +385,17 @@ Return ONLY valid JSON:
     );
     res.json(data);
   } catch (err) {
-    if (err instanceof GeminiRateLimitError) {
-      logger.warn({ retryAfter: err.retryAfterSeconds }, "search products: serving fallback due to rate limit");
-      const fallback = { ...FALLBACK_SEARCH_PRODUCTS, total: FALLBACK_SEARCH_PRODUCTS.products.length, query: q };
-      setCached(cacheKey, fallback, Math.min(err.retryAfterSeconds + 5, 120));
-      res.json(fallback);
-      return;
-    }
     handleIntelError(err, res, "search products");
   }
 });
 
 // ─── Trending Ads (Pro only) ──────────────────────────────────────────────────
 router.get("/ads", requireAuth, requirePro, async (req, res) => {
+  if (!requireGemini(res, "ads")) return;
+
   const platform = String(req.query["platform"] ?? "all");
   const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10) || 20), 40);
   const cacheKey = `ads:${platform}:${limit}`;
-
-  if (!gemini) {
-    res.json(FALLBACK_ADS);
-    return;
-  }
 
   try {
     const prompt = `You are an ad intelligence analyst. Generate ${limit} currently running viral ecommerce ads${platform !== "all" ? ` on ${platform}` : " across Facebook, TikTok, and Instagram"}.
@@ -421,26 +432,17 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ ads: unknown[] }>(prompt, cacheKey, 600);
     res.json(data);
   } catch (err) {
-    if (err instanceof GeminiRateLimitError) {
-      logger.warn({ retryAfter: err.retryAfterSeconds }, "ads: serving fallback due to rate limit");
-      setCached(cacheKey, FALLBACK_ADS, Math.min(err.retryAfterSeconds + 5, 120));
-      res.json(FALLBACK_ADS);
-      return;
-    }
     handleIntelError(err, res, "get ads");
   }
 });
 
 // ─── Top Competitors (Pro only) ───────────────────────────────────────────────
 router.get("/competitors", requireAuth, requirePro, async (req, res) => {
+  if (!requireGemini(res, "competitors")) return;
+
   const category = String(req.query["category"] ?? "all");
   const limit = Math.min(Math.max(1, parseInt(String(req.query["limit"] ?? "15"), 10) || 15), 30);
   const cacheKey = `competitors:${category}:${limit}`;
-
-  if (!gemini) {
-    res.json(FALLBACK_COMPETITORS);
-    return;
-  }
 
   try {
 
@@ -479,26 +481,16 @@ Return ONLY valid JSON:
     const data = await generateJSON<{ competitors: unknown[] }>(prompt, cacheKey, 900);
     res.json(data);
   } catch (err) {
-    if (err instanceof GeminiRateLimitError) {
-      logger.warn({ retryAfter: err.retryAfterSeconds }, "competitors: serving fallback due to rate limit");
-      setCached(cacheKey, FALLBACK_COMPETITORS, Math.min(err.retryAfterSeconds + 5, 120));
-      res.json(FALLBACK_COMPETITORS);
-      return;
-    }
     handleIntelError(err, res, "get competitors");
   }
 });
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
 router.get("/dashboard-stats", async (req, res) => {
+  if (!requireGemini(res, "dashboard stats")) return;
+
   const today = new Date().toISOString().slice(0, 10);
   const cacheKey = `dashboard-stats:${today}`;
-
-  // Serve fallback immediately when API key is not configured
-  if (!gemini) {
-    res.json(FALLBACK_DASHBOARD_STATS);
-    return;
-  }
 
   try {
 
@@ -535,22 +527,13 @@ Make marketInsights array have 4 items with real actionable insights for ${CURRE
     }>(prompt, cacheKey, 3600);
     res.json(data);
   } catch (err) {
-    if (err instanceof GeminiRateLimitError) {
-      logger.warn({ retryAfter: err.retryAfterSeconds }, "dashboard-stats: serving fallback due to rate limit");
-      setCached(cacheKey, FALLBACK_DASHBOARD_STATS, Math.min(err.retryAfterSeconds + 5, 120));
-      res.json(FALLBACK_DASHBOARD_STATS);
-      return;
-    }
     handleIntelError(err, res, "get dashboard stats");
   }
 });
 
 // ─── AI Chat (SSE Streaming) — usage-tracked for free users ──────────────────
 router.post("/chat/stream", requireAuth, trackAnalysis, async (req, res) => {
-  if (!gemini) {
-    res.status(503).json({ error: "GEMINI_API_KEY not configured" });
-    return;
-  }
+  if (!requireGemini(res, "chat stream")) return;
 
   const { message, history: rawHistory = [] } = req.body as {
     message?: unknown;
@@ -610,7 +593,7 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
       { role: "user" as const, parts: [{ text: trimmed }] },
     ];
 
-    const stream = gemini.models.generateContentStream({
+    const stream = gemini!.models.generateContentStream({
       model: "gemini-2.0-flash",
       contents,
       config: {
@@ -632,8 +615,8 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     logger.error({ err }, "Chat stream error");
     const isRateLimit = err instanceof GeminiRateLimitError;
     const errorMsg = isRateLimit
-      ? "AI service is temporarily unavailable due to rate limits. Please try again shortly."
-      : "AI service error";
+      ? "AI quota exceeded. The free-tier daily limit has been reached. Please try again later."
+      : `AI service error: ${err instanceof Error ? err.message : String(err)}`;
     res.write(`data: ${JSON.stringify({ error: errorMsg, done: true })}\n\n`);
     res.end();
   }

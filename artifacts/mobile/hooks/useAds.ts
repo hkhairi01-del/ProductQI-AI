@@ -8,7 +8,7 @@ export function useAds(platform = 'all') {
   return useQuery({
     queryKey: ['ads', platform],
     queryFn: () =>
-      apiFetch<{ ads: Ad[]; isSampleData?: boolean }>(
+      apiFetch<{ ads: Ad[] }>(
         `${getBase()}/ads?platform=${platform}&limit=20`
       ),
     staleTime: 5 * 60 * 1000,
@@ -20,7 +20,7 @@ export function useCompetitors(category = 'all') {
   return useQuery({
     queryKey: ['competitors', category],
     queryFn: () =>
-      apiFetch<{ competitors: Competitor[]; isSampleData?: boolean }>(
+      apiFetch<{ competitors: Competitor[] }>(
         `${getBase()}/competitors?category=${encodeURIComponent(category)}&limit=15`
       ),
     staleTime: 10 * 60 * 1000,

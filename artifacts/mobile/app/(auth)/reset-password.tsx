@@ -12,6 +12,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 
@@ -19,6 +20,7 @@ export default function ResetPasswordScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const { resetPassword } = useAuth();
 
@@ -31,19 +33,19 @@ export default function ResetPasswordScreen() {
 
   const handleSubmit = async () => {
     if (!token) {
-      setError('No reset token found. Please request a new password reset link.');
+      setError(t('auth.reset_password.errors.no_token'));
       return;
     }
     if (!password || !confirm) {
-      setError('Please fill in both fields.');
+      setError(t('auth.reset_password.errors.fill_both_fields'));
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+      setError(t('auth.reset_password.errors.password_too_short'));
       return;
     }
     if (password !== confirm) {
-      setError('Passwords do not match.');
+      setError(t('auth.reset_password.errors.passwords_dont_match'));
       return;
     }
 
@@ -53,7 +55,7 @@ export default function ResetPasswordScreen() {
       await resetPassword(token, password);
       setDone(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Reset failed. The link may have expired.');
+      setError(err instanceof Error ? err.message : t('auth.reset_password.errors.reset_failed'));
     } finally {
       setLoading(false);
     }
@@ -75,16 +77,20 @@ export default function ResetPasswordScreen() {
             <View style={[styles.iconWrap, { backgroundColor: `${colors.success}18` }]}>
               <Feather name="check-circle" size={40} color={colors.success} />
             </View>
-            <Text style={[styles.title, { color: colors.foreground }]}>Password updated!</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>
+              {t('auth.reset_password.success_title')}
+            </Text>
             <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-              Your password has been changed successfully. Please sign in with your new password.
+              {t('auth.reset_password.success_message')}
             </Text>
             <TouchableOpacity
               style={[styles.btn, { backgroundColor: colors.primary }]}
               onPress={() => router.replace('/(auth)/login')}
               activeOpacity={0.85}
             >
-              <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Sign In</Text>
+              <Text style={[styles.btnText, { color: colors.primaryForeground }]}>
+                {t('common.sign_in')}
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -94,22 +100,26 @@ export default function ResetPasswordScreen() {
               <View style={[styles.iconWrap, { backgroundColor: `${colors.primary}18` }]}>
                 <Feather name="lock" size={28} color={colors.primary} />
               </View>
-              <Text style={[styles.title, { color: colors.foreground }]}>New Password</Text>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {t('auth.reset_password.title')}
+              </Text>
               <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-                Choose a strong password for your account.
+                {t('auth.reset_password.description')}
               </Text>
             </View>
 
             {/* Password field */}
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.foreground }]}>New Password</Text>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('auth.reset_password.new_password')}
+              </Text>
               <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                 <Feather name="lock" size={16} color={colors.mutedForeground} />
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Min. 8 characters"
+                  placeholder={t('auth.reset_password.new_password_placeholder')}
                   placeholderTextColor={colors.mutedForeground}
                   secureTextEntry={!showPw}
                   autoCapitalize="none"
@@ -125,14 +135,16 @@ export default function ResetPasswordScreen() {
 
             {/* Confirm field */}
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.foreground }]}>Confirm Password</Text>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('auth.reset_password.confirm_password')}
+              </Text>
               <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                 <Feather name="lock" size={16} color={colors.mutedForeground} />
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={confirm}
                   onChangeText={setConfirm}
-                  placeholder="Repeat your password"
+                  placeholder={t('auth.reset_password.confirm_password_placeholder')}
                   placeholderTextColor={colors.mutedForeground}
                   secureTextEntry={!showPw}
                   autoCapitalize="none"
@@ -171,7 +183,7 @@ export default function ResetPasswordScreen() {
                 <ActivityIndicator size="small" color={colors.mutedForeground} />
               ) : (
                 <Text style={[styles.btnText, { color: colors.primaryForeground }]}>
-                  Set New Password
+                  {t('auth.reset_password.submit_btn')}
                 </Text>
               )}
             </TouchableOpacity>
@@ -183,7 +195,9 @@ export default function ResetPasswordScreen() {
               activeOpacity={0.7}
             >
               <Feather name="arrow-left" size={14} color={colors.mutedForeground} />
-              <Text style={[styles.backText, { color: colors.mutedForeground }]}>Back to Sign In</Text>
+              <Text style={[styles.backText, { color: colors.mutedForeground }]}>
+                {t('auth.reset_password.back_btn')}
+              </Text>
             </TouchableOpacity>
           </View>
         )}

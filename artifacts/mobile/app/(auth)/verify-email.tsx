@@ -9,6 +9,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 
@@ -16,6 +17,7 @@ export default function VerifyEmailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const { verifyEmail } = useAuth();
 
@@ -25,7 +27,7 @@ export default function VerifyEmailScreen() {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setErrorMsg('No verification token found in the link. Please check your email and try again.');
+      setErrorMsg(t('auth.verify_email.no_token_error'));
       return;
     }
 
@@ -38,13 +40,13 @@ export default function VerifyEmailScreen() {
         if (!cancelled) {
           setStatus('error');
           setErrorMsg(
-            err instanceof Error ? err.message : 'Verification failed. The link may have expired.',
+            err instanceof Error ? err.message : t('auth.verify_email.link_expired'),
           );
         }
       }
     })();
     return () => { cancelled = true; };
-  }, [token, verifyEmail]);
+  }, [token, verifyEmail, t]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -60,9 +62,11 @@ export default function VerifyEmailScreen() {
               <View style={[styles.iconWrap, { backgroundColor: `${colors.primary}18` }]}>
                 <ActivityIndicator size="large" color={colors.primary} />
               </View>
-              <Text style={[styles.title, { color: colors.foreground }]}>Verifying your email…</Text>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {t('auth.verify_email.verifying')}
+              </Text>
               <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-                Just a moment while we confirm your address.
+                {t('auth.verify_email.verifying_description')}
               </Text>
             </>
           )}
@@ -72,9 +76,11 @@ export default function VerifyEmailScreen() {
               <View style={[styles.iconWrap, { backgroundColor: `${colors.success}18` }]}>
                 <Feather name="check-circle" size={40} color={colors.success} />
               </View>
-              <Text style={[styles.title, { color: colors.foreground }]}>Email verified!</Text>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {t('auth.verify_email.success_title')}
+              </Text>
               <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-                Your email address has been confirmed. You now have full access to ProductIntel AI.
+                {t('auth.verify_email.success_message')}
               </Text>
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: colors.primary }]}
@@ -82,7 +88,9 @@ export default function VerifyEmailScreen() {
                 activeOpacity={0.85}
               >
                 <Feather name="arrow-right" size={16} color={colors.primaryForeground} />
-                <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Open App</Text>
+                <Text style={[styles.btnText, { color: colors.primaryForeground }]}>
+                  {t('auth.verify_email.open_app')}
+                </Text>
               </TouchableOpacity>
             </>
           )}
@@ -92,16 +100,20 @@ export default function VerifyEmailScreen() {
               <View style={[styles.iconWrap, { backgroundColor: `${colors.destructive}18` }]}>
                 <Feather name="x-circle" size={40} color={colors.destructive} />
               </View>
-              <Text style={[styles.title, { color: colors.foreground }]}>Verification failed</Text>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {t('auth.verify_email.error_title')}
+              </Text>
               <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-                {errorMsg ?? 'This link may have expired or already been used.'}
+                {errorMsg ?? t('auth.verify_email.error_default')}
               </Text>
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: colors.primary }]}
                 onPress={() => router.replace('/')}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Go to App</Text>
+                <Text style={[styles.btnText, { color: colors.primaryForeground }]}>
+                  {t('auth.verify_email.go_to_app')}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryLink}
@@ -109,7 +121,7 @@ export default function VerifyEmailScreen() {
                 activeOpacity={0.7}
               >
                 <Text style={[styles.secondaryLinkText, { color: colors.mutedForeground }]}>
-                  Sign in instead
+                  {t('auth.verify_email.sign_in_instead')}
                 </Text>
               </TouchableOpacity>
             </>

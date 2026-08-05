@@ -10,16 +10,8 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
-
-const PRO_FEATURES = [
-  { icon: 'star' as const, label: 'Daily AI Picks — urgent early-mover opportunities' },
-  { icon: 'play-circle' as const, label: 'Ads Intelligence — track viral ads across platforms' },
-  { icon: 'eye' as const, label: 'Competitor Analysis — spy on top Shopify stores' },
-  { icon: 'cpu' as const, label: 'Unlimited AI analyses every day' },
-  { icon: 'download' as const, label: 'Export reports to CSV & PDF' },
-  { icon: 'zap' as const, label: 'Priority AI responses & support' },
-];
 
 interface PaywallSheetProps {
   visible: boolean;
@@ -30,6 +22,16 @@ interface PaywallSheetProps {
 export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation();
+
+  const PRO_FEATURES = [
+    { icon: 'star' as const, label: t('paywall.feature_daily_picks_detail') },
+    { icon: 'play-circle' as const, label: t('paywall.feature_ads_detail') },
+    { icon: 'eye' as const, label: t('paywall.feature_competitors_detail') },
+    { icon: 'cpu' as const, label: t('paywall.feature_unlimited_detail') },
+    { icon: 'download' as const, label: t('paywall.feature_export_detail') },
+    { icon: 'zap' as const, label: t('paywall.feature_priority_detail') },
+  ];
 
   const handleUpgrade = () => {
     onDismiss();
@@ -76,23 +78,23 @@ export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps)
 
             {/* Title */}
             <Text style={[styles.title, { color: colors.foreground }]}>
-              Pro Feature
+              {t('paywall.pro_title')}
             </Text>
             {feature ? (
               <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
                 <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold' }}>{feature}</Text>
-                {' '}requires a Pro subscription
+                {' '}{t('paywall.requires_subscription')}
               </Text>
             ) : (
               <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-                Unlock the full power of ProductIntel AI
+                {t('paywall.unlock_full_power')}
               </Text>
             )}
 
             {/* Features */}
             <View style={[styles.featuresBox, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
               {PRO_FEATURES.map((f) => (
-                <View key={f.label} style={styles.featureRow}>
+                <View key={f.icon} style={styles.featureRow}>
                   <View style={[styles.featureIcon, { backgroundColor: `${colors.primary}18` }]}>
                     <Feather name={f.icon} size={13} color={colors.primary} />
                   </View>
@@ -103,11 +105,11 @@ export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps)
 
             {/* Price */}
             <View style={styles.priceRow}>
-              <Text style={[styles.price, { color: colors.foreground }]}>$29</Text>
-              <Text style={[styles.priceSuffix, { color: colors.mutedForeground }]}> / month</Text>
+              <Text style={[styles.price, { color: colors.foreground }]}>{t('paywall.price')}</Text>
+              <Text style={[styles.priceSuffix, { color: colors.mutedForeground }]}> {t('paywall.per_month')}</Text>
             </View>
             <Text style={[styles.priceNote, { color: colors.mutedForeground }]}>
-              Cancel anytime. No lock-in.
+              {t('paywall.cancel_note')}
             </Text>
 
             {/* CTA */}
@@ -118,7 +120,7 @@ export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps)
             >
               <Feather name="zap" size={16} color={colors.primaryForeground} />
               <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>
-                Upgrade to Pro
+                {t('paywall.upgrade_simple')}
               </Text>
             </TouchableOpacity>
 
@@ -129,7 +131,7 @@ export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps)
               activeOpacity={0.7}
             >
               <Text style={[styles.dismissText, { color: colors.mutedForeground }]}>
-                Maybe later
+                {t('paywall.dismiss')}
               </Text>
             </TouchableOpacity>
           </ScrollView>

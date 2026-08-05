@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useSubscription } from '@/context/SubscriptionContext';
 
@@ -10,6 +11,7 @@ interface UsageMeterProps {
 
 export function UsageMeter({ compact = false }: UsageMeterProps) {
   const colors = useColors();
+  const { t } = useTranslation();
   const { isPro, usage } = useSubscription();
 
   if (isPro) {
@@ -23,7 +25,7 @@ export function UsageMeter({ compact = false }: UsageMeterProps) {
       >
         <Feather name="zap" size={12} color={colors.primary} />
         <Text style={[styles.proText, { color: colors.primary }]}>
-          Unlimited analyses · Pro
+          {t('usage_meter.unlimited_pro')}
         </Text>
       </View>
     );
@@ -66,13 +68,13 @@ export function UsageMeter({ compact = false }: UsageMeterProps) {
           />
           <Text style={[styles.label, { color: textColor }]}>
             {isAtLimit
-              ? 'Daily limit reached — resets at midnight'
-              : `${used} / ${limit} AI analyses used today`}
+              ? t('usage_meter.limit_reached')
+              : t('usage_meter.analyses_used', { used, limit })}
           </Text>
         </View>
         {!compact && (
           <Text style={[styles.remaining, { color: barColor }]}>
-            {remaining} left
+            {t('usage_meter.remaining', { count: remaining })}
           </Text>
         )}
       </View>

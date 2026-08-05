@@ -30,7 +30,8 @@
     "close": "Close",
     "delete": "Delete",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "go_back": "Go back"
   },
   "auth": {
     "login": {
@@ -76,7 +77,8 @@
       "success_title": "Check your inbox",
       "success_message": "If an account exists for {{email}}, you will receive a password reset link shortly.",
       "errors": {
-        "email_required": "Email is required"
+        "email_required": "Email is required",
+        "request_failed": "Request failed"
       }
     },
     "reset_password": {
@@ -93,16 +95,22 @@
       "errors": {
         "passwords_dont_match": "Passwords do not match",
         "password_too_short": "Password must be at least 8 characters",
-        "invalid_token": "Invalid or expired reset link."
+        "invalid_token": "Invalid or expired reset link.",
+        "no_token": "No reset token found. Please request a new password reset link.",
+        "fill_both_fields": "Please fill in both fields.",
+        "reset_failed": "Reset failed. The link may have expired."
       }
     },
     "verify_email": {
-      "verifying": "Verifying your email...",
+      "verifying": "Verifying your email…",
       "verifying_description": "Just a moment while we confirm your address.",
       "success_title": "Email verified!",
-      "success_message": "Your email address has been confirmed.",
+      "success_message": "Your email address has been confirmed. You now have full access to ProductIntel AI.",
       "open_app": "Open App",
       "error_title": "Verification failed",
+      "error_default": "This link may have expired or already been used.",
+      "no_token_error": "No verification token found in the link. Please check your email and try again.",
+      "link_expired": "Verification failed. The link may have expired.",
       "go_to_app": "Go to App",
       "sign_in_instead": "Sign in instead"
     }
@@ -226,7 +234,41 @@
     "error_load": "Failed to load product",
     "analyzing": "Analyzing product...",
     "hot": "HOT",
-    "trending": "TRENDING"
+    "trending": "TRENDING",
+    "ai_recommendation": "AI Recommendation",
+    "performance_metrics": "Performance Metrics",
+    "trend_analysis": "Trend Analysis",
+    "competition_analysis": "Competition Analysis",
+    "profit_breakdown": "Profit Breakdown",
+    "supplier_logistics": "Supplier & Logistics",
+    "known_competitors": "Known competitors",
+    "saturation_score_label": "Saturation score",
+    "trend_history_label": "7-day trend history",
+    "discuss_with_ai": "Discuss with ProductIntel AI",
+    "discuss_with_ai_sub": "Get a deeper analysis, marketing strategy, and supplier tips",
+    "analyzing_metrics": "Analyzing product metrics...",
+    "error_ai_rec": "Could not load AI recommendation. Pull down to retry.",
+    "not_found": "Product not found.",
+    "revenue_per_month": "Est. Revenue / mo",
+    "growth_rate": "Growth Rate",
+    "estimated": "estimated",
+    "trend_score_label": "Trend Score",
+    "total_orders": "Total Orders",
+    "avg_shipping_label": "Avg Shipping",
+    "low_saturation_badge": "LOW SATURATION",
+    "supplier_cost": "Supplier cost (range)",
+    "selling_price": "Selling price",
+    "est_profit_margin": "Est. profit margin",
+    "est_profit_unit": "Est. profit / unit",
+    "est_monthly_profit": "Est. monthly profit at current orders",
+    "supplier_label": "Supplier",
+    "origin_label": "Origin",
+    "avg_shipping_days": "Avg. shipping",
+    "rating_label": "Rating",
+    "reviews_count": "{{count}} reviews",
+    "saturation_low": "LOW",
+    "saturation_medium": "MEDIUM",
+    "saturation_high": "HIGH"
   },
   "profile": {
     "title": "Profile",
@@ -355,20 +397,37 @@
   },
   "paywall": {
     "pro_required": "Pro Required",
+    "pro_title": "Pro Feature",
     "unlock_feature": "Upgrade to Pro to unlock this feature",
+    "unlock_full_power": "Unlock the full power of ProductIntel AI",
+    "requires_subscription": "requires a Pro subscription",
     "feature_daily_picks": "Daily AI Picks",
     "feature_ads": "Ads Intelligence",
     "feature_competitors": "Competitor Analysis",
     "feature_unlimited": "Unlimited AI Analyses",
     "feature_export": "Export Reports",
+    "feature_daily_picks_detail": "Daily AI Picks — urgent early-mover opportunities",
+    "feature_ads_detail": "Ads Intelligence — track viral ads across platforms",
+    "feature_competitors_detail": "Competitor Analysis — spy on top Shopify stores",
+    "feature_unlimited_detail": "Unlimited AI analyses every day",
+    "feature_export_detail": "Export reports to CSV & PDF",
+    "feature_priority_detail": "Priority AI responses & support",
+    "price": "$29",
+    "per_month": "/ month",
+    "cancel_note": "Cancel anytime. No lock-in.",
     "upgrade_btn": "Upgrade to Pro — $29/mo",
+    "upgrade_simple": "Upgrade to Pro",
     "dismiss": "Maybe later"
   },
   "usage_meter": {
     "analyses_today": "{{used}}/{{limit}} AI analyses today",
     "resets_at": "Resets at midnight UTC",
     "unlimited": "Unlimited",
-    "upgrade_hint": "Upgrade for unlimited"
+    "upgrade_hint": "Upgrade for unlimited",
+    "unlimited_pro": "Unlimited analyses · Pro",
+    "limit_reached": "Daily limit reached — resets at midnight",
+    "analyses_used": "{{used}} / {{limit}} AI analyses used today",
+    "remaining": "{{count}} left"
   },
   "ai_disclaimer": {
     "inline": "AI-generated analysis. Verify before acting.",
@@ -379,16 +438,25 @@
     "platform": "Platform",
     "category": "Category",
     "min_ai_score": "Min AI Score",
+    "minimum_ai_score": "Minimum AI Score",
     "max_price": "Max Price",
     "min_profit": "Min Profit %",
+    "min_profit_margin": "Min Profit Margin",
+    "market_saturation": "Market Saturation",
     "apply": "Apply Filters",
     "reset": "Reset",
-    "all": "All"
+    "all": "All",
+    "all_platforms": "All Platforms",
+    "few_competitors": "Few competitors",
+    "moderate_competition": "Moderate competition",
+    "saturated_market": "Saturated market",
+    "any": "Any"
   },
   "not_found": {
     "title": "Page Not Found",
     "description": "This page doesn't exist.",
-    "go_home": "Go Home"
+    "go_home": "Go Home",
+    "go_home_screen": "Go to home screen!"
   },
   "errors": {
     "network": "Network error. Check your connection.",

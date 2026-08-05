@@ -23,7 +23,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { CategoryPills } from '@/components/CategoryPills';
 import { SkeletonProductCard, SkeletonStatCard } from '@/components/SkeletonCard';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
-import { SampleDataBanner } from '@/components/SampleDataBanner';
+import { getApiErrorMessage } from '@/utils/errorMessage';
 import type { Product } from '@/types';
 
 function fmtNum(n: number): string {
@@ -42,19 +42,21 @@ export default function DashboardScreen() {
   const [selectedCategory, setSelectedCategory] = React.useState('all');
   const [refreshing, setRefreshing] = React.useState(false);
 
-  const { data: statsData, refetch: refetchStats, isFetching: statsFetching, isError: statsError } = useDashboardStats();
+  const { data: statsData, refetch: refetchStats, isFetching: statsFetching, isError: statsError, error: statsErrorObj } = useDashboardStats();
   const {
     data: trendingData,
     refetch: refetchTrending,
     isFetching: trendingFetching,
     isLoading: trendingLoading,
     isError: trendingError,
+    error: trendingErrorObj,
   } = useTrendingProducts('US', selectedCategory);
   const {
     data: picksData,
     refetch: refetchPicks,
     isLoading: picksLoading,
     isError: picksError,
+    error: picksErrorObj,
   } = useDailyPicks();
 
   const onRefresh = useCallback(async () => {
@@ -122,7 +124,9 @@ export default function DashboardScreen() {
         ) : statsError || !stats ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
+              {statsErrorObj ? getApiErrorMessage(statsErrorObj) : t('dashboard.error_stats')}
+            </Text>
           </View>
         ) : (
           <>
@@ -156,12 +160,6 @@ export default function DashboardScreen() {
       <View style={styles.disclaimerRow}>
         <AIDisclaimerNote variant="inline" />
       </View>
-      {(statsData?.isSampleData || trendingData?.isSampleData) && (
-        <View style={styles.section}>
-          <SampleDataBanner />
-        </View>
-      )}
-
       {/* Market Insights */}
       {insights.length > 0 && (
         <View style={styles.section}>
@@ -263,7 +261,9 @@ export default function DashboardScreen() {
         ) : picksError ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
+              {picksErrorObj ? getApiErrorMessage(picksErrorObj) : t('dashboard.error_stats')}
+            </Text>
           </View>
         ) : picks.length === 0 ? (
           <View style={[styles.picksEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -326,7 +326,9 @@ export default function DashboardScreen() {
         ) : trendingError ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
+              {trendingErrorObj ? getApiErrorMessage(trendingErrorObj) : t('dashboard.error_stats')}
+            </Text>
           </View>
         ) : trending.length === 0 ? (
           <View style={[styles.trendingEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>

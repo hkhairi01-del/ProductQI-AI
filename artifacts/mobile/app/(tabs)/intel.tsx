@@ -20,8 +20,8 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { CategoryPills } from '@/components/CategoryPills';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
-import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { getApiErrorMessage } from '@/utils/errorMessage';
 import type { Competitor } from '@/types';
 
 const CATEGORIES = ['All', 'Beauty', 'Home & Kitchen', 'Pet Supplies', 'Fitness', 'Tech', 'Fashion'];
@@ -36,8 +36,8 @@ export default function IntelScreen() {
   const [activeTab, setActiveTab] = useState<'competitors' | 'market'>('competitors');
   const [refreshing, setRefreshing] = useState(false);
 
-  const { data: compData, isLoading: compLoading, isError: compError, refetch: refetchComp } = useCompetitors(selectedCategory);
-  const { data: statsData, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDashboardStats();
+  const { data: compData, isLoading: compLoading, isError: compError, error: compErrorObj, refetch: refetchComp } = useCompetitors(selectedCategory);
+  const { data: statsData, isLoading: statsLoading, isError: statsError, error: statsErrorObj, refetch: refetchStats } = useDashboardStats();
 
   const competitors = compData?.competitors ?? [];
   const stats = statsData?.stats;
@@ -171,8 +171,11 @@ export default function IntelScreen() {
             ) : compError ? (
               <View style={styles.empty}>
                 <Feather name="wifi-off" size={36} color={colors.destructive} />
-                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                <Text style={[styles.emptyText, { color: colors.foreground }]}>
                   {t('intel.error_title')}
+                </Text>
+                <Text style={[styles.emptyText, { color: colors.mutedForeground, fontSize: 12 }]}>
+                  {getApiErrorMessage(compErrorObj)}
                 </Text>
               </View>
             ) : competitors.length === 0 ? (
@@ -200,8 +203,11 @@ export default function IntelScreen() {
           {statsError && !statsLoading && (
             <View style={styles.empty}>
               <Feather name="wifi-off" size={36} color={colors.destructive} />
-              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              <Text style={[styles.emptyText, { color: colors.foreground }]}>
                 {t('intel.error_title')}
+              </Text>
+              <Text style={[styles.emptyText, { color: colors.mutedForeground, fontSize: 12 }]}>
+                {getApiErrorMessage(statsErrorObj)}
               </Text>
             </View>
           )}
@@ -210,7 +216,6 @@ export default function IntelScreen() {
               <SectionHeader title={t('intel.market_overview')} icon="trending-up" />
               <View style={styles.disclaimerWrap}>
                 <AIDisclaimerNote variant="banner" />
-                {(statsData?.isSampleData || compData?.isSampleData) && <SampleDataBanner />}
               </View>
               <View style={styles.marketGrid}>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
