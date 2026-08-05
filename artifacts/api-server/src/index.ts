@@ -2,6 +2,7 @@ import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
 import { getStripeSync } from "./stripeClient";
 import { logger } from "./lib/logger";
+import { validateGeminiClient, GeminiApiKeyError } from "./lib/gemini";
 import { db } from "@workspace/db";
 import { sessions, emailVerifications, passwordResets } from "@workspace/db";
 import { lt } from "drizzle-orm";
@@ -77,6 +78,21 @@ async function initStripe(): Promise<void> {
       { err },
       "Stripe initialization skipped — connect Stripe via the Integrations tab to enable payments",
     );
+  }
+}
+
+// ── Gemini validation ─────────────────────────────────────────────────────────
+// Validate the Gemini key at startup. On auth failure, log ❌ clearly so the
+// operator can fix the key — but keep the server running so auth, subscriptions,
+// and other routes continue to work. AI routes return structured 503s when the
+// client is unavailable, which is the correct "fail fast" behaviour for callers.
+try {
+  await validateGeminiClient();
+} catch (err) {
+  // GeminiApiKeyError logged with ❌ inside validateGeminiClient().
+  // Non-AI routes must stay up, so we do NOT exit the process.
+  if (!(err instanceof GeminiApiKeyError)) {
+    logger.warn({ err }, "Gemini startup probe threw an unexpected error — AI routes will return 503");
   }
 }
 

@@ -1,59 +1,73 @@
 import { Router } from "express";
 import { logger } from "../lib/logger";
-import { generateJSON, gemini, GeminiRateLimitError } from "../lib/gemini";
+import { generateJSON, gemini, GeminiRateLimitError, GeminiApiKeyError } from "../lib/gemini";
 import { requireAuth } from "../lib/auth";
 import { intelligenceLimiter } from "../middlewares/rateLimiter";
 import { requirePro, trackAnalysis } from "../middlewares/planGuard";
 
+type IntelResponse = import("express").Response;
+
 /**
- * Classify a Gemini error into a user-facing message and HTTP status.
- * Never falls back to sample data — surfaces the real failure.
+ * Map a Gemini error to a structured JSON response and the appropriate HTTP
+ * status code. Always returns `{ success: false, code, message, error }` —
+ * never stack traces or secrets.
  */
-function handleIntelError(err: unknown, res: import("express").Response, context: string): void {
+function handleIntelError(err: unknown, res: IntelResponse, context: string): void {
   if (err instanceof GeminiRateLimitError) {
     logger.warn({ retryAfter: err.retryAfterSeconds }, `${context}: rate limited`);
-    res.status(503).set("Retry-After", String(err.retryAfterSeconds)).json({
-      error: "AI quota exceeded. The free-tier daily limit has been reached. Please try again later.",
-      code: "RATE_LIMIT",
-      retryAfter: err.retryAfterSeconds,
-    });
+    const message =
+      "AI quota exceeded. The free-tier daily limit has been reached. Please try again later.";
+    res
+      .status(503)
+      .set("Retry-After", String(err.retryAfterSeconds))
+      .json({
+        success: false,
+        code: "RATE_LIMIT",
+        message,
+        error: message,
+        retryAfter: err.retryAfterSeconds,
+      });
+    return;
+  }
+
+  if (err instanceof GeminiApiKeyError) {
+    logger.error({ err }, `${context}: invalid or missing API key`);
+    const message = "AI service is not configured. The API key is missing or invalid.";
+    res.status(503).json({ success: false, code: "API_KEY_ERROR", message, error: message });
     return;
   }
 
   const msg = err instanceof Error ? err.message : String(err);
 
-  if (msg.includes("GEMINI_API_KEY") || msg.includes("API key")) {
+  if (msg.includes("GEMINI_API_KEY") || msg.includes("API key") || msg.includes("UNAUTHENTICATED")) {
     logger.error({ err }, `${context}: invalid or missing API key`);
-    res.status(503).json({
-      error: "AI service is not configured. The API key is missing or invalid.",
-      code: "API_KEY_ERROR",
-    });
+    const message = "AI service is not configured. The API key is missing or invalid.";
+    res.status(503).json({ success: false, code: "API_KEY_ERROR", message, error: message });
     return;
   }
 
-  if (msg.includes("network") || msg.includes("ECONNREFUSED") || msg.includes("fetch")) {
+  if (
+    msg.includes("network") ||
+    msg.includes("ECONNREFUSED") ||
+    msg.includes("fetch failed") ||
+    msg.includes("UNAVAILABLE")
+  ) {
     logger.error({ err }, `${context}: network error`);
-    res.status(503).json({
-      error: "AI service is unreachable. Please check your network connection and try again.",
-      code: "NETWORK_ERROR",
-    });
+    const message = "AI service is unreachable. Please check your network connection and try again.";
+    res.status(503).json({ success: false, code: "NETWORK_ERROR", message, error: message });
     return;
   }
 
   logger.error({ err }, `${context} failed`);
-  res.status(500).json({
-    error: `AI service error: ${msg}`,
-    code: "AI_ERROR",
-  });
+  const message = `AI service error: ${msg}`;
+  res.status(500).json({ success: false, code: "AI_ERROR", message, error: message });
 }
 
 /** Return 503 immediately when the Gemini client is not initialised. */
-function requireGemini(res: import("express").Response, context: string): boolean {
+function requireGemini(res: IntelResponse, context: string): boolean {
   if (!gemini) {
-    res.status(503).json({
-      error: "AI service is not configured. The GEMINI_API_KEY secret is missing.",
-      code: "API_KEY_ERROR",
-    });
+    const message = "AI service is not configured. The GEMINI_API_KEY secret is missing.";
+    res.status(503).json({ success: false, code: "API_KEY_ERROR", message, error: message });
     logger.warn(`${context}: GEMINI_API_KEY not set`);
     return false;
   }
@@ -613,11 +627,16 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
     res.end();
   } catch (err) {
     logger.error({ err }, "Chat stream error");
-    const isRateLimit = err instanceof GeminiRateLimitError;
-    const errorMsg = isRateLimit
-      ? "AI quota exceeded. The free-tier daily limit has been reached. Please try again later."
-      : `AI service error: ${err instanceof Error ? err.message : String(err)}`;
-    res.write(`data: ${JSON.stringify({ error: errorMsg, done: true })}\n\n`);
+    let code = "AI_ERROR";
+    let message = `AI service error: ${err instanceof Error ? err.message : String(err)}`;
+    if (err instanceof GeminiRateLimitError) {
+      code = "RATE_LIMIT";
+      message = "AI quota exceeded. The free-tier daily limit has been reached. Please try again later.";
+    } else if (err instanceof GeminiApiKeyError) {
+      code = "API_KEY_ERROR";
+      message = "AI service is not configured. The API key is missing or invalid.";
+    }
+    res.write(`data: ${JSON.stringify({ success: false, code, error: message, done: true })}\n\n`);
     res.end();
   }
 });

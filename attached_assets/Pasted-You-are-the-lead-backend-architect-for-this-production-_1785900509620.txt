@@ -1,0 +1,129 @@
+You are the lead backend architect for this production SaaS application.
+
+Your task is to integrate my Google AI Studio Gemini API key professionally and make the entire AI layer production-ready.
+
+Requirements:
+
+* Use the provided GEMINI_API_KEY automatically from the environment.
+* Never hardcode the key anywhere in the source code.
+* Validate the key during server startup.
+* Fail fast if the key is invalid or missing.
+* Log a single clear startup message:
+    * ✅ Gemini initialized successfully
+    * ❌ Gemini initialization failed: 
+
+Gemini client:
+
+* Create a single reusable singleton Gemini client.
+* Reuse the client across all requests.
+* Never recreate the client per request.
+* Configure proper request timeout.
+* Implement exponential backoff for transient failures.
+* Retry only retryable errors.
+* Never retry authentication errors.
+
+Rate limiting:
+
+* Respect Google’s rate limits.
+* Queue or throttle requests when necessary.
+* Never crash the server because of quota limits.
+* Return structured errors with retry information.
+
+Error handling:
+
+Return consistent JSON errors only.
+
+Example:
+
+{
+“success”: false,
+“code”: “RATE_LIMIT”,
+“message”: “…”,
+“retryAfter”: 30
+}
+
+Supported error codes:
+
+* API_KEY_ERROR
+* RATE_LIMIT
+* NETWORK_ERROR
+* AI_ERROR
+* VALIDATION_ERROR
+* INTERNAL_ERROR
+
+Never expose stack traces or secrets.
+
+Security:
+
+* Never log API keys.
+* Never expose secrets to the client.
+* Validate all user inputs.
+* Sanitize prompts before sending to Gemini.
+* Protect against prompt injection where applicable.
+
+Performance:
+
+* Reuse HTTP connections.
+* Cache expensive AI responses when appropriate.
+* Avoid duplicate Gemini requests.
+* Prevent concurrent duplicate requests.
+* Keep latency as low as possible.
+
+Integration:
+
+Verify every endpoint that depends on Gemini including:
+
+* Product analysis
+* Product recommendations
+* Dashboard insights
+* AI Chat
+* Trend analysis
+* Competitor analysis
+* Any remaining AI endpoints
+
+Every endpoint must:
+
+* Return HTTP 200 with real Gemini data on success.
+* Return structured JSON errors on failure.
+* Never return fake or placeholder data.
+* Never return sample products.
+* Never include isSampleData.
+
+Production quality:
+
+* Remove dead code.
+* Remove unused imports.
+* Remove obsolete fallback logic.
+* Ensure TypeScript has zero errors.
+* Ensure lint passes.
+* Ensure the application builds successfully.
+
+Testing:
+
+Run a complete end-to-end verification.
+
+Verify:
+
+* Server startup
+* Gemini initialization
+* Authentication
+* AI endpoints
+* Mobile app integration
+* Streaming chat
+* Error handling
+* Rate limit handling
+* Network failure handling
+
+Finally provide a deployment report including:
+
+1. Files modified.
+2. Bugs fixed.
+3. Remaining issues (if any).
+4. Build status.
+5. TypeScript status.
+6. Lint status.
+7. End-to-end test results.
+8. Proof that every AI endpoint returns live Gemini responses.
+9. Confirmation that no fake/sample data exists anywhere in the project.
+
+Do not stop until every task is complete. If any issue is discovered during verification, fix it automatically before producing the final report.
