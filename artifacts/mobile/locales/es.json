@@ -42,7 +42,10 @@
       "no_account": "Crear una cuenta",
       "footer": "La aplicación funciona sin cuenta. Inicia sesión para sincronizar entre dispositivos.",
       "errors": {
-        "email_password_required": "El correo y la contraseña son obligatorios"
+        "email_password_required": "El correo y la contraseña son obligatorios",
+        "sign_in_failed": "Error al iniciar sesión",
+        "google_failed": "Error al iniciar sesión con Google",
+        "apple_failed": "Error al iniciar sesión con Apple"
       }
     },
     "register": {
@@ -58,7 +61,10 @@
       "have_account": "¿ya tienes una cuenta?",
       "errors": {
         "email_password_required": "El correo y la contraseña son obligatorios",
-        "password_too_short": "La contraseña debe tener al menos 8 caracteres"
+        "password_too_short": "La contraseña debe tener al menos 8 caracteres",
+        "registration_failed": "Error en el registro",
+        "google_failed": "Error al iniciar sesión con Google",
+        "apple_failed": "Error al iniciar sesión con Apple"
       }
     },
     "forgot_password": {
@@ -260,8 +266,38 @@
     "errors": {
       "passwords_dont_match": "Las contraseñas no coinciden",
       "password_too_short": "La nueva contraseña debe tener al menos 8 caracteres",
-      "all_passwords_required": "Todos los campos de contraseña son obligatorios"
-    }
+      "all_passwords_required": "Todos los campos de contraseña son obligatorios",
+      "password_required_to_delete": "Introduce tu contraseña para confirmar la eliminación."
+    },
+    "header_title": "Perfil",
+    "no_name_set": "Sin nombre",
+    "tracked_stores": "Tiendas rastreadas",
+    "sign_in_method": "Método de inicio de sesión",
+    "sign_in_method_email": "Correo electrónico",
+    "subscription_section": "SUSCRIPCIÓN",
+    "account_section": "CUENTA",
+    "current_plan": "Plan actual",
+    "renews_on": "Se renueva el {{date}}",
+    "name_not_set": "Sin definir",
+    "password_tap_to_change": "Toca para cambiar",
+    "password_updated": "Contraseña actualizada ✓",
+    "current_password_short": "Contraseña actual",
+    "new_password_short": "Nueva contraseña",
+    "confirm_new_password_short": "Confirmar nueva contraseña",
+    "update_password": "Actualizar contraseña",
+    "email_not_verified_title": "Correo no verificado",
+    "verification_sent_check_inbox": "Correo de verificación enviado — revisa tu bandeja de entrada.",
+    "check_inbox_or_resend": "Revisa tu bandeja de entrada o reenvía el enlace.",
+    "resend_short": "Reenviar",
+    "resend_failed": "No se pudo reenviar la verificación",
+    "no_account_title": "Sin cuenta",
+    "no_account_desc": "Inicia sesión para sincronizar tus productos guardados y competidores rastreados en todos tus dispositivos.",
+    "danger_zone": "ZONA DE PELIGRO",
+    "delete_account": "Eliminar cuenta",
+    "delete_account_desc": "Borra permanentemente tu cuenta y tus datos",
+    "delete_account_confirm_title": "¿Eliminar cuenta?",
+    "delete_account_confirm_message": "Esto elimina permanentemente tu cuenta y todos tus datos: productos guardados, conversaciones e información de suscripción. Esta acción no se puede deshacer.",
+    "confirm_with_password": "Confirma con tu contraseña"
   },
   "upgrade": {
     "title": "Actualizar a Pro",
@@ -278,7 +314,44 @@
     "contact_support": "Contactar soporte para actualizar",
     "cancel_anytime": "Cancela en cualquier momento. Sin compromiso.",
     "already_pro": "Ya estás en el plan Pro",
-    "coming_soon": "La integración de facturación completa llegará pronto. Contacta support@productintel.ai para actualizar."
+    "coming_soon": "La integración de facturación completa llegará pronto. Contacta support@productintel.ai para actualizar.",
+    "header_title": "Elige tu plan",
+    "hero_title": "ProductIntel Pro",
+    "hero_subtitle": "Acceso completo a todas las herramientas de tu arsenal de investigación de productos. Encuentra productos ganadores antes que tus competidores.",
+    "plan_free": "Gratis",
+    "plan_pro": "Pro",
+    "badge_current": "Actual",
+    "badge_active": "Activo",
+    "free_10_analyses": "10 análisis de IA al día",
+    "free_search": "Búsqueda y descubrimiento de productos",
+    "free_trending": "Feed de productos en tendencia",
+    "free_market_stats": "Estadísticas generales del mercado",
+    "pro_daily_picks": "Selecciones diarias de IA",
+    "pro_ads": "Inteligencia de anuncios",
+    "pro_competitors": "Análisis de competidores",
+    "pro_unlimited": "Análisis de IA ilimitados",
+    "pro_export": "Exportar informes (CSV/PDF)",
+    "pro_support": "Soporte prioritario",
+    "status_on_pro": "Tienes Pro",
+    "status_renews": "Se renueva el {{date}}",
+    "upgrade_cta": "Actualizar a Pro — $29/mes",
+    "upgrade_opening": "Abriendo...",
+    "cancel_note": "Cancela cuando quieras. Sin contratos de permanencia.",
+    "stripe_note": "Facturación segura con Stripe · Próximamente — toca para contactarnos",
+    "cancel_subscription": "Cancelar suscripción",
+    "canceling": "Cancelando...",
+    "cancel_confirm_web": "¿Cancelar tu suscripción Pro? Pasarás al plan Gratis de inmediato.",
+    "cancel_confirm_title": "Cancelar suscripción",
+    "cancel_confirm_message": "¿Estás seguro? Pasarás al plan Gratis de inmediato.",
+    "keep_pro": "Mantener Pro",
+    "cancel_plan": "Cancelar plan",
+    "canceled_title": "Cancelado",
+    "canceled_message": "Tu suscripción ha sido cancelada. Ahora estás en el plan Gratis.",
+    "cancel_failed": "Error al cancelar",
+    "email_error": "No se pudo abrir el correo. Contacta con support@productintel.ai",
+    "email_subject": "Actualización a ProductIntel Pro",
+    "email_body": "Hola:\n\nMe gustaría actualizar mi cuenta de ProductIntel a Pro.\n\nCorreo de la cuenta: {{email}}\n\n¡Gracias!",
+    "checkout_failed": "No se pudo iniciar el pago. Inténtalo de nuevo."
   },
   "paywall": {
     "pro_required": "Se requiere Pro",
@@ -322,5 +395,9 @@
     "server": "Error del servidor. Por favor intenta de nuevo.",
     "unauthorized": "Por favor inicia sesión para continuar.",
     "unknown": "Algo salió mal. Por favor intenta de nuevo."
+  },
+  "sample_data": {
+    "title": "Datos de ejemplo",
+    "body": "Los resultados de IA en tiempo real no están disponibles temporalmente. Los elementos siguientes son ejemplos ilustrativos, no datos reales del mercado."
   }
 }

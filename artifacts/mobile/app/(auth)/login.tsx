@@ -13,6 +13,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useFirebaseAuth } from '@/context/FirebaseAuthContext';
@@ -21,6 +22,7 @@ export default function LoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { signIn } = useAuth();
   const { signInWithGoogle, signInWithApple, isGoogleConfigured } = useFirebaseAuth();
   // Apple sign-in is only shown on iOS when Firebase is configured
@@ -43,7 +45,7 @@ export default function LoginScreen() {
 
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
-      setError('Email and password are required');
+      setError(t('auth.login.errors.email_password_required'));
       return;
     }
     setError(null);
@@ -52,7 +54,7 @@ export default function LoginScreen() {
       await signIn(email.trim(), password);
       navigateAfterAuth();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Sign in failed');
+      setError(err instanceof Error ? err.message : t('auth.login.errors.sign_in_failed'));
     } finally {
       setLoading(false);
     }
@@ -65,7 +67,7 @@ export default function LoginScreen() {
       await signInWithGoogle();
       navigateAfterAuth();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Google sign-in failed';
+      const message = err instanceof Error ? err.message : t('auth.login.errors.google_failed');
       // Ignore user-cancelled flow
       if (!message.toLowerCase().includes('cancel')) {
         setError(message);
@@ -82,7 +84,7 @@ export default function LoginScreen() {
       await signInWithApple();
       navigateAfterAuth();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Apple sign-in failed';
+      const message = err instanceof Error ? err.message : t('auth.login.errors.apple_failed');
       // Ignore user-cancelled flow (ERR_CANCELED)
       if (!message.toLowerCase().includes('cancel') && !message.includes('ERR_CANCELED')) {
         setError(message);
@@ -123,9 +125,9 @@ export default function LoginScreen() {
           <View style={[styles.logoIcon, { backgroundColor: `${colors.primary}22` }]}>
             <Feather name="cpu" size={28} color={colors.primary} />
           </View>
-          <Text style={[styles.appName, { color: colors.foreground }]}>ProductIntel</Text>
+          <Text style={[styles.appName, { color: colors.foreground }]}>{t('auth.login.title')}</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
-            Sign in to sync your saved products and tracked competitors across devices.
+            {t('auth.login.tagline')}
           </Text>
         </View>
 
@@ -133,14 +135,14 @@ export default function LoginScreen() {
         <View style={styles.form}>
           {/* Email */}
           <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>Email</Text>
+            <Text style={[styles.label, { color: colors.foreground }]}>{t('common.email')}</Text>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="mail" size={16} color={colors.mutedForeground} />
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="you@example.com"
+                placeholder={t('auth.login.email_placeholder')}
                 placeholderTextColor={colors.mutedForeground}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -153,14 +155,14 @@ export default function LoginScreen() {
 
           {/* Password */}
           <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>Password</Text>
+            <Text style={[styles.label, { color: colors.foreground }]}>{t('common.password')}</Text>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="lock" size={16} color={colors.mutedForeground} />
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Your password"
+                placeholder={t('auth.login.password_placeholder')}
                 placeholderTextColor={colors.mutedForeground}
                 secureTextEntry={!showPassword}
                 textContentType="password"
@@ -184,7 +186,7 @@ export default function LoginScreen() {
             onPress={() => router.push('/(auth)/forgot-password')}
             activeOpacity={0.7}
           >
-            <Text style={[styles.forgotText, { color: colors.primary }]}>Forgot password?</Text>
+            <Text style={[styles.forgotText, { color: colors.primary }]}>{t('common.forgot_password')}</Text>
           </TouchableOpacity>
 
           {/* Error */}
@@ -209,7 +211,7 @@ export default function LoginScreen() {
               <ActivityIndicator size="small" color={colors.mutedForeground} />
             ) : (
               <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-                Sign In
+                {t('common.sign_in')}
               </Text>
             )}
           </TouchableOpacity>
@@ -219,7 +221,7 @@ export default function LoginScreen() {
             <>
               <View style={styles.divider}>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or continue with</Text>
+                <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>{t('common.or_continue_with')}</Text>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
               </View>
 
@@ -237,7 +239,7 @@ export default function LoginScreen() {
                     <>
                       <Feather name="chrome" size={18} color={colors.foreground} />
                       <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                        Continue with Google
+                        {t('common.continue_with_google')}
                       </Text>
                     </>
                   )}
@@ -258,7 +260,7 @@ export default function LoginScreen() {
                     <>
                       <Feather name="command" size={18} color={colors.foreground} />
                       <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                        Continue with Apple
+                        {t('common.continue_with_apple')}
                       </Text>
                     </>
                   )}
@@ -270,7 +272,7 @@ export default function LoginScreen() {
           {/* Divider — register */}
           <View style={styles.divider}>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or</Text>
+            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>{t('common.or')}</Text>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
           </View>
 
@@ -281,14 +283,14 @@ export default function LoginScreen() {
             activeOpacity={0.85}
           >
             <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>
-              Create an account
+              {t('auth.login.no_account')}
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Footer note */}
         <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
-          The app works without an account. Sign in to sync across devices.
+          {t('auth.login.footer')}
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useProductSearch } from '@/hooks/useProducts';
 import { SearchBar } from '@/components/SearchBar';
+import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { ProductCard } from '@/components/ProductCard';
 import { FilterSheet } from '@/components/FilterSheet';
 import { CategoryPills } from '@/components/CategoryPills';
@@ -92,6 +93,7 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Results header */}
+      {data?.isSampleData && <SampleDataBanner />}
       <View style={styles.resultsHeader}>
         <SectionHeader
           title={submittedQuery === 'trending dropshipping products' ? t('discover.all_products') : t('discover.results_for', { query: submittedQuery })}

@@ -29,6 +29,10 @@ async function buildAll() {
     // - use path traversal to read files (e.g. @google-cloud/secret-manager loads sibling .proto files)
     external: [
       "*.node",
+      // stripe-replit-sync reads sibling ./migrations SQL files at runtime —
+      // bundling breaks that path resolution, so keep it (and pg) external.
+      "stripe-replit-sync",
+      "pg",
       "sharp",
       "better-sqlite3",
       "sqlite3",

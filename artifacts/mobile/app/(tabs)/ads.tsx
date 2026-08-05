@@ -17,6 +17,7 @@ import { useAds } from '@/hooks/useAds';
 import { AdCard } from '@/components/AdCard';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { useSubscription } from '@/context/SubscriptionContext';
 import type { Ad } from '@/types';
 
@@ -57,6 +58,7 @@ export default function AdsScreen() {
 
       {/* AI data disclaimer */}
       <AIDisclaimerNote variant="inline" />
+      {data?.isSampleData && <SampleDataBanner />}
 
       {/* Platform Tabs */}
       <View style={[styles.platformTabs, { backgroundColor: colors.secondary, borderColor: colors.border }]}>

@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   LayoutChangeEvent,
+  I18nManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -276,7 +277,7 @@ export default function ProductDetailScreen() {
       {/* Floating header bar */}
       <View style={[styles.headerBar, { paddingTop: topInset + 4, backgroundColor: colors.background, borderBottomColor: colors.border }]}>
         <TouchableOpacity style={[styles.iconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]} onPress={() => router.back()} activeOpacity={0.8}>
-          <Feather name="arrow-left" size={18} color={colors.foreground} />
+          <Feather name={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.foreground }]} numberOfLines={1}>
           {product.title}
@@ -370,7 +371,7 @@ export default function ProductDetailScreen() {
               <Feather name="bar-chart-2" size={14} color={colors.accent} />
             </View>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Performance Metrics</Text>
-            <View style={{ marginLeft: 'auto' }}>
+            <View style={{ marginStart: 'auto' }}>
               <AIDisclaimerNote variant="inline" />
             </View>
           </View>
@@ -542,7 +543,7 @@ export default function ProductDetailScreen() {
             <Text style={[styles.aiBtnTitle, { color: colors.foreground }]}>Discuss with ProductIntel AI</Text>
             <Text style={[styles.aiBtnSub, { color: colors.mutedForeground }]}>Get a deeper analysis, marketing strategy, and supplier tips</Text>
           </View>
-          <Feather name="arrow-right" size={16} color={colors.primary} />
+          <Feather name={I18nManager.isRTL ? 'arrow-left' : 'arrow-right'} size={16} color={colors.primary} />
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -660,7 +661,7 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   detailIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   detailLabel: { width: 90, fontSize: 12, fontFamily: 'Inter_500Medium' },
-  detailValue: { flex: 1, fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'right' },
+  detailValue: { flex: 1, fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: I18nManager.isRTL ? 'left' : 'right' },
   // Tags
   tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   tag: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },

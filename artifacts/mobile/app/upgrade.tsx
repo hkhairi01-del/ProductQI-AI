@@ -7,63 +7,74 @@ import {
   ScrollView,
   Platform,
   Alert,
-  Linking,
+  I18nManager,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-
-const FREE_PLAN = [
-  { label: '10 AI analyses per day', included: true },
-  { label: 'Product search & discovery', included: true },
-  { label: 'Trending products feed', included: true },
-  { label: 'Market overview stats', included: true },
-  { label: 'Daily AI Picks', included: false },
-  { label: 'Ads Intelligence', included: false },
-  { label: 'Competitor Analysis', included: false },
-  { label: 'Unlimited AI analyses', included: false },
-  { label: 'Export reports (CSV/PDF)', included: false },
-];
-
-const PRO_PLAN = [
-  { label: 'Unlimited AI analyses per day', included: true },
-  { label: 'Product search & discovery', included: true },
-  { label: 'Trending products feed', included: true },
-  { label: 'Market overview stats', included: true },
-  { label: 'Daily AI Picks', included: true },
-  { label: 'Ads Intelligence', included: true },
-  { label: 'Competitor Analysis', included: true },
-  { label: 'Export reports (CSV/PDF)', included: true },
-  { label: 'Priority support', included: true },
-];
 
 export default function UpgradeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { isPro, subscription, cancelSubscription, refresh } = useSubscription();
-  const { user } = useAuth();
+  const { t } = useTranslation();
+  const { isPro, subscription, cancelSubscription, startCheckout, syncAfterCheckout } = useSubscription();
   const [loading, setLoading] = useState(false);
   const [canceling, setCanceling] = useState(false);
+
+  const FREE_PLAN = [
+    { label: t('upgrade.free_10_analyses'), included: true },
+    { label: t('upgrade.free_search'), included: true },
+    { label: t('upgrade.free_trending'), included: true },
+    { label: t('upgrade.free_market_stats'), included: true },
+    { label: t('upgrade.pro_daily_picks'), included: false },
+    { label: t('upgrade.pro_ads'), included: false },
+    { label: t('upgrade.pro_competitors'), included: false },
+    { label: t('upgrade.pro_unlimited'), included: false },
+    { label: t('upgrade.pro_export'), included: false },
+  ];
+
+  const PRO_PLAN = [
+    { label: t('upgrade.pro_unlimited'), included: true },
+    { label: t('upgrade.free_search'), included: true },
+    { label: t('upgrade.free_trending'), included: true },
+    { label: t('upgrade.free_market_stats'), included: true },
+    { label: t('upgrade.pro_daily_picks'), included: true },
+    { label: t('upgrade.pro_ads'), included: true },
+    { label: t('upgrade.pro_competitors'), included: true },
+    { label: t('upgrade.pro_export'), included: true },
+    { label: t('upgrade.pro_support'), included: true },
+  ];
 
   const topInset = Platform.OS === 'web' ? 16 : insets.top;
 
   const handleUpgrade = async () => {
     setLoading(true);
     try {
-      // Stripe integration point — when integrated, open checkoutUrl in browser
-      // For now, direct to contact email
-      const email = 'support@productintel.ai';
-      const subject = encodeURIComponent('ProductIntel Pro Upgrade');
-      const body = encodeURIComponent(
-        `Hi,\n\nI'd like to upgrade my ProductIntel account to Pro.\n\nAccount email: ${user?.email ?? 'N/A'}\n\nThanks!`,
+      const checkoutUrl = await startCheckout('month');
+      if (Platform.OS === 'web') {
+        // Open Stripe Checkout in a new tab; sync the plan when the user returns.
+        window.open(checkoutUrl, '_blank');
+        const onFocus = () => {
+          syncAfterCheckout();
+          window.removeEventListener('focus', onFocus);
+        };
+        window.addEventListener('focus', onFocus);
+      } else {
+        // Native: in-app browser session; sync once it is dismissed.
+        await WebBrowser.openBrowserAsync(checkoutUrl);
+        await syncAfterCheckout();
+      }
+    } catch (err) {
+      Alert.alert(
+        t('common.error'),
+        err instanceof Error ? err.message : t('upgrade.checkout_failed', 'Could not start checkout. Please try again.'),
       );
-      await Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`);
-    } catch {
-      Alert.alert('Error', 'Could not open email. Please contact support@productintel.ai');
     } finally {
       setLoading(false);
     }
@@ -72,16 +83,16 @@ export default function UpgradeScreen() {
   const handleCancel = () => {
     if (Platform.OS === 'web') {
       // eslint-disable-next-line no-alert
-      if (!window.confirm('Cancel your Pro subscription? You will be moved to the Free plan immediately.')) return;
+      if (!window.confirm(t('upgrade.cancel_confirm_web'))) return;
       doCancel();
       return;
     }
     Alert.alert(
-      'Cancel Subscription',
-      'Are you sure? You will be downgraded to the Free plan immediately.',
+      t('upgrade.cancel_confirm_title'),
+      t('upgrade.cancel_confirm_message'),
       [
-        { text: 'Keep Pro', style: 'cancel' },
-        { text: 'Cancel Plan', style: 'destructive', onPress: doCancel },
+        { text: t('upgrade.keep_pro'), style: 'cancel' },
+        { text: t('upgrade.cancel_plan'), style: 'destructive', onPress: doCancel },
       ],
     );
   };
@@ -90,9 +101,9 @@ export default function UpgradeScreen() {
     setCanceling(true);
     try {
       await cancelSubscription();
-      Alert.alert('Canceled', 'Your subscription has been canceled. You are now on the Free plan.');
+      Alert.alert(t('upgrade.canceled_title'), t('upgrade.canceled_message'));
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Cancel failed');
+      Alert.alert(t('common.error'), err instanceof Error ? err.message : t('upgrade.cancel_failed'));
     } finally {
       setCanceling(false);
     }
@@ -111,9 +122,9 @@ export default function UpgradeScreen() {
           onPress={() => router.back()}
           activeOpacity={0.8}
         >
-          <Feather name="arrow-left" size={18} color={colors.foreground} />
+          <Feather name={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Choose Your Plan</Text>
+        <Text style={[styles.headerTitle, { color: colors.foreground }]}>{t('upgrade.header_title')}</Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -122,10 +133,9 @@ export default function UpgradeScreen() {
         <View style={[styles.heroIcon, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}30` }]}>
           <Feather name="zap" size={32} color={colors.warning} />
         </View>
-        <Text style={[styles.heroTitle, { color: colors.foreground }]}>ProductIntel Pro</Text>
+        <Text style={[styles.heroTitle, { color: colors.foreground }]}>{t('upgrade.hero_title')}</Text>
         <Text style={[styles.heroSubtitle, { color: colors.mutedForeground }]}>
-          Full access to every tool in your product research arsenal.
-          Find winning products before your competitors do.
+          {t('upgrade.hero_subtitle')}
         </Text>
       </View>
 
@@ -144,16 +154,16 @@ export default function UpgradeScreen() {
           ]}
         >
           <View style={styles.planHeader}>
-            <Text style={[styles.planName, { color: colors.foreground }]}>Free</Text>
+            <Text style={[styles.planName, { color: colors.foreground }]}>{t('upgrade.plan_free')}</Text>
             {!isPro && (
               <View style={[styles.activeBadge, { backgroundColor: `${colors.primary}18` }]}>
-                <Text style={[styles.activeBadgeText, { color: colors.primary }]}>Current</Text>
+                <Text style={[styles.activeBadgeText, { color: colors.primary }]}>{t('upgrade.badge_current')}</Text>
               </View>
             )}
           </View>
           <View style={styles.priceRow}>
             <Text style={[styles.priceAmount, { color: colors.foreground }]}>$0</Text>
-            <Text style={[styles.pricePer, { color: colors.mutedForeground }]}>/mo</Text>
+            <Text style={[styles.pricePer, { color: colors.mutedForeground }]}>{t('common.per_month')}</Text>
           </View>
           <View style={styles.featureList}>
             {FREE_PLAN.map((f) => (
@@ -190,20 +200,20 @@ export default function UpgradeScreen() {
         >
           {/* Pro badge */}
           <View style={[styles.proBadgeWrap, { backgroundColor: colors.warning }]}>
-            <Text style={styles.proBadgeText}>PRO</Text>
+            <Text style={styles.proBadgeText}>{t('common.pro').toUpperCase()}</Text>
           </View>
 
           <View style={styles.planHeader}>
-            <Text style={[styles.planName, { color: colors.foreground }]}>Pro</Text>
+            <Text style={[styles.planName, { color: colors.foreground }]}>{t('upgrade.plan_pro')}</Text>
             {isPro && (
               <View style={[styles.activeBadge, { backgroundColor: `${colors.primary}18` }]}>
-                <Text style={[styles.activeBadgeText, { color: colors.primary }]}>Active</Text>
+                <Text style={[styles.activeBadgeText, { color: colors.primary }]}>{t('upgrade.badge_active')}</Text>
               </View>
             )}
           </View>
           <View style={styles.priceRow}>
             <Text style={[styles.priceAmount, { color: colors.foreground }]}>$29</Text>
-            <Text style={[styles.pricePer, { color: colors.mutedForeground }]}>/mo</Text>
+            <Text style={[styles.pricePer, { color: colors.mutedForeground }]}>{t('common.per_month')}</Text>
           </View>
           <View style={styles.featureList}>
             {PRO_PLAN.map((f) => (
@@ -232,10 +242,10 @@ export default function UpgradeScreen() {
         <View style={[styles.statusCard, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}28` }]}>
           <Feather name="check-circle" size={16} color={colors.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.statusTitle, { color: colors.primary }]}>You're on Pro</Text>
+            <Text style={[styles.statusTitle, { color: colors.primary }]}>{t('upgrade.status_on_pro')}</Text>
             {subscription?.currentPeriodEnd && (
               <Text style={[styles.statusSub, { color: colors.mutedForeground }]}>
-                Renews {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                {t('upgrade.status_renews', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })}
               </Text>
             )}
           </View>
@@ -253,14 +263,14 @@ export default function UpgradeScreen() {
           >
             <Feather name="zap" size={18} color={colors.primaryForeground} />
             <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>
-              {loading ? 'Opening...' : 'Upgrade to Pro — $29/mo'}
+              {loading ? t('upgrade.upgrade_opening') : t('upgrade.upgrade_cta')}
             </Text>
           </TouchableOpacity>
           <Text style={[styles.cancelNote, { color: colors.mutedForeground }]}>
-            Cancel anytime. No lock-in contracts.
+            {t('upgrade.cancel_note')}
           </Text>
           <Text style={[styles.stripeNote, { color: colors.mutedForeground }]}>
-            Secure billing via Stripe · Coming soon — tap to contact us
+            {t('upgrade.stripe_note')}
           </Text>
         </>
       ) : (
@@ -271,7 +281,7 @@ export default function UpgradeScreen() {
           activeOpacity={0.8}
         >
           <Text style={[styles.cancelBtnText, { color: colors.destructive }]}>
-            {canceling ? 'Canceling...' : 'Cancel Subscription'}
+            {canceling ? t('upgrade.canceling') : t('upgrade.cancel_subscription')}
           </Text>
         </TouchableOpacity>
       )}
@@ -323,10 +333,10 @@ const styles = StyleSheet.create({
   proBadgeWrap: {
     position: 'absolute',
     top: 0,
-    right: 0,
+    end: 0,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderBottomLeftRadius: 10,
+    borderBottomStartRadius: 10,
   },
   proBadgeText: {
     fontFamily: 'Inter_700Bold',

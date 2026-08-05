@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -9,27 +10,28 @@ import { Icon, Label, NativeTabs } from 'expo-router/unstable-native-tabs';
 import { SymbolView } from 'expo-symbols';
 
 function NativeTabLayout() {
+  const { t } = useTranslation();
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
-        <Label>Dashboard</Label>
+        <Label>{t('tabs.dashboard')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
         <Icon sf={{ default: 'magnifyingglass', selected: 'magnifyingglass' }} />
-        <Label>Discover</Label>
+        <Label>{t('tabs.discover')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ads">
         <Icon sf={{ default: 'play.rectangle', selected: 'play.rectangle.fill' }} />
-        <Label>Ads</Label>
+        <Label>{t('tabs.ads')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="intel">
         <Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} />
-        <Label>Intel</Label>
+        <Label>{t('tabs.intel')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ai">
         <Icon sf={{ default: 'sparkles', selected: 'sparkles' }} />
-        <Label>AI</Label>
+        <Label>{t('tabs.ai')}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -37,6 +39,7 @@ function NativeTabLayout() {
 
 function ClassicTabLayout() {
   const colors = useColors();
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const isIOS = Platform.OS === 'ios';
@@ -76,7 +79,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
+          title: t('tabs.dashboard'),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="square.grid.2x2" tintColor={color} size={22} />
@@ -88,7 +91,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="discover"
         options={{
-          title: 'Discover',
+          title: t('tabs.discover'),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="magnifyingglass" tintColor={color} size={22} />
@@ -100,7 +103,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="ads"
         options={{
-          title: 'Ads',
+          title: t('tabs.ads'),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="play.rectangle" tintColor={color} size={22} />
@@ -112,7 +115,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="intel"
         options={{
-          title: 'Intel',
+          title: t('tabs.intel'),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="chart.bar" tintColor={color} size={22} />
@@ -124,7 +127,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="ai"
         options={{
-          title: 'AI',
+          title: t('tabs.ai'),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="sparkles" tintColor={color} size={22} />

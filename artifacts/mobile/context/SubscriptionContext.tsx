@@ -42,6 +42,12 @@ interface SubscriptionContextValue {
   isLoading: boolean;
   refresh: () => Promise<void>;
   cancelSubscription: () => Promise<void>;
+  /** Returns a Stripe Checkout URL for upgrading to Pro. */
+  startCheckout: (interval?: 'month' | 'year') => Promise<string>;
+  /** Returns a Stripe billing-portal URL for managing the subscription. */
+  openBillingPortal: () => Promise<string>;
+  /** Re-syncs the plan from Stripe (call after returning from checkout). */
+  syncAfterCheckout: () => Promise<void>;
 }
 
 const DEFAULT_USAGE: UsageData = { today: 0, limit: 10, resetAt: '' };
@@ -120,6 +126,46 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     await fetchSubscription(token);
   }, [token, fetchSubscription]);
 
+  const startCheckout = useCallback(async (interval: 'month' | 'year' = 'month') => {
+    if (!token) throw new Error('Not authenticated');
+    const res = await fetch(`${getBase()}/upgrade`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interval }),
+    });
+    const body = await res.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
+    if (!res.ok || !body.checkoutUrl) {
+      throw new Error(body.error ?? 'Could not start checkout');
+    }
+    return body.checkoutUrl;
+  }, [token]);
+
+  const openBillingPortal = useCallback(async () => {
+    if (!token) throw new Error('Not authenticated');
+    const res = await fetch(`${getBase()}/portal`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    });
+    const body = await res.json().catch(() => ({})) as { portalUrl?: string; error?: string };
+    if (!res.ok || !body.portalUrl) {
+      throw new Error(body.error ?? 'Could not open billing portal');
+    }
+    return body.portalUrl;
+  }, [token]);
+
+  const syncAfterCheckout = useCallback(async () => {
+    if (!token) return;
+    try {
+      await fetch(`${getBase()}/sync`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      });
+    } catch {
+      // Non-fatal — /me below also syncs
+    }
+    await fetchSubscription(token);
+  }, [token, fetchSubscription]);
+
   const isPro = subscription?.plan === 'pro' && subscription?.status !== 'canceled';
   const isAtLimit = !isPro && usage.limit !== null && usage.today >= usage.limit;
 
@@ -134,6 +180,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         isLoading,
         refresh,
         cancelSubscription,
+        startCheckout,
+        openBillingPortal,
+        syncAfterCheckout,
       }}
     >
       {children}

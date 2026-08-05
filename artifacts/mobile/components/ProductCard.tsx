@@ -10,6 +10,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { AIScoreBadge } from './AIScoreBadge';
 import { AIDisclaimerNote } from './AIDisclaimerNote';
@@ -53,6 +54,7 @@ interface Props {
 export function ProductCard({ product, onPress, style, variant = 'default' }: Props) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation();
   const { isProductSaved, saveProduct, unsaveProduct } = useApp();
   const saved = isProductSaved(product.id);
 
@@ -127,7 +129,7 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
             {product.isHot && (
               <View style={[styles.hotBadge, { backgroundColor: `${colors.hot}22` }]}>
                 <Feather name="zap" size={10} color={colors.hot} />
-                <Text style={[styles.hotText, { color: colors.hot }]}>HOT</Text>
+                <Text style={[styles.hotText, { color: colors.hot }]}>{t('product.hot')}</Text>
               </View>
             )}
             {product.saturationLevel === 'low' && (
@@ -216,7 +218,7 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
             color={saved ? colors.primary : colors.mutedForeground}
           />
           <Text style={[styles.saveBtnText, { color: saved ? colors.primary : colors.mutedForeground }]}>
-            {saved ? 'Saved' : 'Save'}
+            {saved ? t('product.saved') : t('product.save')}
           </Text>
         </TouchableOpacity>
       </View>

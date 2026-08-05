@@ -4,6 +4,7 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { WebhookHandlers } from "./webhookHandlers";
 
 const app: Express = express();
 
@@ -87,6 +88,33 @@ app.use(
     },
     credentials: true,
   }),
+);
+
+// ── Stripe webhook — MUST be registered before express.json() ────────────────
+// Stripe signature verification needs the raw request body as a Buffer.
+app.post(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  async (req: Request, res: Response) => {
+    const signature = req.headers["stripe-signature"];
+    if (!signature) {
+      res.status(400).json({ error: "Missing stripe-signature" });
+      return;
+    }
+    try {
+      const sig = Array.isArray(signature) ? signature[0] : signature;
+      if (!Buffer.isBuffer(req.body)) {
+        logger.error("Stripe webhook: req.body is not a Buffer — check middleware order");
+        res.status(500).json({ error: "Webhook processing error" });
+        return;
+      }
+      await WebhookHandlers.processWebhook(req.body as Buffer, sig as string);
+      res.status(200).json({ received: true });
+    } catch (err) {
+      logger.error({ err }, "Stripe webhook error");
+      res.status(400).json({ error: "Webhook processing error" });
+    }
+  },
 );
 
 // Limit request body size to prevent large-body DoS attacks

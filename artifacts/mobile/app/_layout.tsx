@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -8,6 +8,8 @@ import { AppProvider } from '@/context/AppContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { FirebaseAuthProvider } from '@/context/FirebaseAuthContext';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import { initI18n, type LanguageCode } from '@/lib/i18n';
 import { setBaseUrl } from '@workspace/api-client-react';
 import {
   Inter_400Regular,
@@ -118,13 +120,27 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
+  // Initialize i18n (resolves stored/device language + applies RTL direction)
+  const [language, setLanguage] = useState<LanguageCode | null>(null);
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    let mounted = true;
+    initI18n().then((lang) => {
+      if (mounted) setLanguage(lang);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const ready = (fontsLoaded || fontError) && language !== null;
+
+  useEffect(() => {
+    if (ready) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [ready]);
 
-  if (!fontsLoaded && !fontError) return null;
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>
@@ -132,15 +148,17 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
-              <FirebaseAuthProvider>
-                <AuthProvider>
-                  <SubscriptionProvider>
-                    <AppProvider>
-                      <RootLayoutNav />
-                    </AppProvider>
-                  </SubscriptionProvider>
-                </AuthProvider>
-              </FirebaseAuthProvider>
+              <LanguageProvider initialLanguage={language}>
+                <FirebaseAuthProvider>
+                  <AuthProvider>
+                    <SubscriptionProvider>
+                      <AppProvider>
+                        <RootLayoutNav />
+                      </AppProvider>
+                    </SubscriptionProvider>
+                  </AuthProvider>
+                </FirebaseAuthProvider>
+              </LanguageProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

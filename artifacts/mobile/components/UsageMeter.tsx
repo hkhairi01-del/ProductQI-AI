@@ -118,12 +118,12 @@ const styles = StyleSheet.create({
   remaining: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 11,
-    marginLeft: 8,
+    marginStart: 8,
   },
   proText: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 11,
-    marginLeft: 4,
+    marginStart: 4,
   },
   track: {
     height: 3,

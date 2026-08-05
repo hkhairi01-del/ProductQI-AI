@@ -13,7 +13,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
@@ -40,6 +40,31 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 
 export function isRTLLanguage(code: LanguageCode): boolean {
   return code === 'ar';
+}
+
+/**
+ * Apply layout direction for a language.
+ *
+ * On native, I18nManager.forceRTL() only takes effect after an app reload, so
+ * callers are responsible for prompting a restart when the direction changes.
+ * On web we can flip the document direction immediately for the current session.
+ */
+export function applyLayoutDirection(code: LanguageCode): void {
+  const shouldBeRTL = isRTLLanguage(code);
+
+  if (Platform.OS === 'web') {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dir = shouldBeRTL ? 'rtl' : 'ltr';
+      document.documentElement.lang = code;
+    }
+    return;
+  }
+
+  // Native: allow RTL globally, then force the desired direction.
+  I18nManager.allowRTL(shouldBeRTL);
+  if (I18nManager.isRTL !== shouldBeRTL) {
+    I18nManager.forceRTL(shouldBeRTL);
+  }
 }
 
 export async function getStoredLanguage(): Promise<LanguageCode | null> {
@@ -99,11 +124,8 @@ export function setupI18n(language: LanguageCode = 'en'): void {
     react: { useSuspense: false },
   });
 
-  // Sync RTL state
-  const shouldBeRTL = isRTLLanguage(language);
-  if (I18nManager.isRTL !== shouldBeRTL) {
-    I18nManager.forceRTL(shouldBeRTL);
-  }
+  // Sync layout direction (native forceRTL / web document dir)
+  applyLayoutDirection(language);
 }
 
 /**

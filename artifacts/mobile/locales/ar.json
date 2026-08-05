@@ -42,7 +42,10 @@
       "no_account": "إنشاء حساب",
       "footer": "التطبيق يعمل بدون حساب. سجّل الدخول للمزامنة عبر الأجهزة.",
       "errors": {
-        "email_password_required": "البريد الإلكتروني وكلمة المرور مطلوبان"
+        "email_password_required": "البريد الإلكتروني وكلمة المرور مطلوبان",
+        "sign_in_failed": "فشل تسجيل الدخول",
+        "google_failed": "فشل تسجيل الدخول عبر Google",
+        "apple_failed": "فشل تسجيل الدخول عبر Apple"
       }
     },
     "register": {
@@ -58,7 +61,10 @@
       "have_account": "هل لديك حساب بالفعل؟",
       "errors": {
         "email_password_required": "البريد الإلكتروني وكلمة المرور مطلوبان",
-        "password_too_short": "يجب أن تكون كلمة المرور 8 أحرف على الأقل"
+        "password_too_short": "يجب أن تكون كلمة المرور 8 أحرف على الأقل",
+        "registration_failed": "فشل إنشاء الحساب",
+        "google_failed": "فشل تسجيل الدخول عبر Google",
+        "apple_failed": "فشل تسجيل الدخول عبر Apple"
       }
     },
     "forgot_password": {
@@ -260,8 +266,38 @@
     "errors": {
       "passwords_dont_match": "كلمتا المرور غير متطابقتين",
       "password_too_short": "يجب أن تكون كلمة المرور الجديدة 8 أحرف على الأقل",
-      "all_passwords_required": "جميع حقول كلمة المرور مطلوبة"
-    }
+      "all_passwords_required": "جميع حقول كلمة المرور مطلوبة",
+      "password_required_to_delete": "أدخل كلمة مرورك لتأكيد الحذف."
+    },
+    "header_title": "الملف الشخصي",
+    "no_name_set": "لم يتم تعيين اسم",
+    "tracked_stores": "المتاجر المتتبَّعة",
+    "sign_in_method": "طريقة تسجيل الدخول",
+    "sign_in_method_email": "البريد الإلكتروني",
+    "subscription_section": "الاشتراك",
+    "account_section": "الحساب",
+    "current_plan": "الخطة الحالية",
+    "renews_on": "تتجدد في {{date}}",
+    "name_not_set": "غير محدد",
+    "password_tap_to_change": "اضغط للتغيير",
+    "password_updated": "تم تحديث كلمة المرور ✓",
+    "current_password_short": "كلمة المرور الحالية",
+    "new_password_short": "كلمة المرور الجديدة",
+    "confirm_new_password_short": "تأكيد كلمة المرور الجديدة",
+    "update_password": "تحديث كلمة المرور",
+    "email_not_verified_title": "البريد الإلكتروني غير مُتحقَّق منه",
+    "verification_sent_check_inbox": "تم إرسال بريد التحقق — تحقق من صندوق الوارد.",
+    "check_inbox_or_resend": "تحقق من صندوق الوارد أو أعد إرسال الرابط.",
+    "resend_short": "إعادة الإرسال",
+    "resend_failed": "فشل في إعادة إرسال بريد التحقق",
+    "no_account_title": "لا يوجد حساب",
+    "no_account_desc": "سجّل الدخول لمزامنة منتجاتك المحفوظة والمنافسين المتتبَّعين عبر جميع أجهزتك.",
+    "danger_zone": "منطقة الخطر",
+    "delete_account": "حذف الحساب",
+    "delete_account_desc": "محو حسابك وبياناتك نهائياً",
+    "delete_account_confirm_title": "حذف الحساب؟",
+    "delete_account_confirm_message": "سيؤدي هذا إلى حذف حسابك وجميع بياناتك نهائياً — المنتجات المحفوظة والمحادثات ومعلومات الاشتراك. لا يمكن التراجع عن هذا الإجراء.",
+    "confirm_with_password": "أكّد بكلمة مرورك"
   },
   "upgrade": {
     "title": "الترقية إلى Pro",
@@ -278,7 +314,44 @@
     "contact_support": "تواصل مع الدعم للترقية",
     "cancel_anytime": "ألغِ في أي وقت. بلا التزام.",
     "already_pro": "أنت بالفعل على خطة Pro",
-    "coming_soon": "تكامل الفوترة الكامل قادم قريباً. تواصل مع support@productintel.ai للترقية."
+    "coming_soon": "تكامل الفوترة الكامل قادم قريباً. تواصل مع support@productintel.ai للترقية.",
+    "header_title": "اختر خطتك",
+    "hero_title": "ProductIntel Pro",
+    "hero_subtitle": "وصول كامل إلى كل أداة في ترسانة بحث المنتجات لديك. اعثر على المنتجات الرابحة قبل منافسيك.",
+    "plan_free": "مجاني",
+    "plan_pro": "Pro",
+    "badge_current": "الحالية",
+    "badge_active": "نشطة",
+    "free_10_analyses": "١٠ تحليلات ذكاء اصطناعي يومياً",
+    "free_search": "بحث واكتشاف المنتجات",
+    "free_trending": "موجز المنتجات الرائجة",
+    "free_market_stats": "إحصاءات نظرة عامة على السوق",
+    "pro_daily_picks": "اختيارات الذكاء الاصطناعي اليومية",
+    "pro_ads": "استخبارات الإعلانات",
+    "pro_competitors": "تحليل المنافسين",
+    "pro_unlimited": "تحليلات ذكاء اصطناعي غير محدودة",
+    "pro_export": "تصدير التقارير (CSV/PDF)",
+    "pro_support": "دعم ذو أولوية",
+    "status_on_pro": "أنت على خطة Pro",
+    "status_renews": "تتجدد في {{date}}",
+    "upgrade_cta": "الترقية إلى Pro — ٢٩ $/شهر",
+    "upgrade_opening": "جارٍ الفتح...",
+    "cancel_note": "ألغِ في أي وقت. بلا عقود ملزمة.",
+    "stripe_note": "فوترة آمنة عبر Stripe · قريباً — اضغط للتواصل معنا",
+    "cancel_subscription": "إلغاء الاشتراك",
+    "canceling": "جارٍ الإلغاء...",
+    "cancel_confirm_web": "هل تريد إلغاء اشتراك Pro؟ سيتم نقلك إلى الخطة المجانية فوراً.",
+    "cancel_confirm_title": "إلغاء الاشتراك",
+    "cancel_confirm_message": "هل أنت متأكد؟ سيتم تخفيض خطتك إلى المجانية فوراً.",
+    "keep_pro": "الاحتفاظ بـ Pro",
+    "cancel_plan": "إلغاء الخطة",
+    "canceled_title": "تم الإلغاء",
+    "canceled_message": "تم إلغاء اشتراكك. أنت الآن على الخطة المجانية.",
+    "cancel_failed": "فشل الإلغاء",
+    "email_error": "تعذّر فتح البريد الإلكتروني. يرجى التواصل مع support@productintel.ai",
+    "email_subject": "ترقية ProductIntel Pro",
+    "email_body": "مرحباً،\n\nأود ترقية حسابي في ProductIntel إلى Pro.\n\nبريد الحساب: {{email}}\n\nشكراً!",
+    "checkout_failed": "تعذّر بدء عملية الدفع. يرجى المحاولة مرة أخرى."
   },
   "paywall": {
     "pro_required": "يلزم Pro",
@@ -322,5 +395,9 @@
     "server": "خطأ في الخادم. يرجى المحاولة مرة أخرى.",
     "unauthorized": "يرجى تسجيل الدخول للمتابعة.",
     "unknown": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
+  },
+  "sample_data": {
+    "title": "بيانات نموذجية",
+    "body": "نتائج الذكاء الاصطناعي المباشرة غير متاحة مؤقتًا. العناصر أدناه أمثلة توضيحية وليست بيانات سوق حقيقية."
   }
 }

@@ -1,4 +1,6 @@
+import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
+import { getStripeSync } from "./stripeClient";
 import { logger } from "./lib/logger";
 import { db } from "@workspace/db";
 import { sessions, emailVerifications, passwordResets } from "@workspace/db";
@@ -35,6 +37,50 @@ async function cleanupExpiredTokens(): Promise<void> {
     logger.warn({ err }, "Expired token cleanup failed — will retry next cycle");
   }
 }
+
+/**
+ * Initialize Stripe: create the `stripe` schema, register the managed
+ * webhook, and backfill existing Stripe data into the local database.
+ * Failure is NON-fatal — the server starts normally; payment routes
+ * return a 503 when Stripe is not configured, but all other routes work.
+ */
+async function initStripe(): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    logger.warn("DATABASE_URL is not set — skipping Stripe initialization");
+    return;
+  }
+
+  try {
+    logger.info("Initializing Stripe schema...");
+    await runMigrations({ databaseUrl });
+
+    const stripeSync = await getStripeSync();
+
+    const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const webhookResult = (await stripeSync.findOrCreateManagedWebhook(
+      `${webhookBaseUrl}/api/stripe/webhook`,
+    )) as { webhook?: { url?: string } } | { url?: string } | undefined;
+    const webhookUrl =
+      (webhookResult as { webhook?: { url?: string } })?.webhook?.url ??
+      (webhookResult as { url?: string })?.url ??
+      "setup complete";
+    logger.info({ webhook: webhookUrl }, "Stripe webhook configured");
+
+    // Backfill runs in the background — the server can start serving immediately.
+    stripeSync
+      .syncBackfill({ object: "all" })
+      .then(() => logger.info("Stripe data synced"))
+      .catch((err) => logger.error({ err }, "Error syncing Stripe data"));
+  } catch (err) {
+    logger.warn(
+      { err },
+      "Stripe initialization skipped — connect Stripe via the Integrations tab to enable payments",
+    );
+  }
+}
+
+await initStripe();
 
 app.listen(port, (err) => {
   if (err) {

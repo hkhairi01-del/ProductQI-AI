@@ -23,6 +23,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { CategoryPills } from '@/components/CategoryPills';
 import { SkeletonProductCard, SkeletonStatCard } from '@/components/SkeletonCard';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import { SampleDataBanner } from '@/components/SampleDataBanner';
 import type { Product } from '@/types';
 
 function fmtNum(n: number): string {
@@ -155,6 +156,11 @@ export default function DashboardScreen() {
       <View style={styles.disclaimerRow}>
         <AIDisclaimerNote variant="inline" />
       </View>
+      {(statsData?.isSampleData || trendingData?.isSampleData) && (
+        <View style={styles.section}>
+          <SampleDataBanner />
+        </View>
+      )}
 
       {/* Market Insights */}
       {insights.length > 0 && (

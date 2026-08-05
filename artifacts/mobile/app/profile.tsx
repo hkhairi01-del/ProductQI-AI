@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  I18nManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +19,8 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useLanguage } from '@/context/LanguageContext';
+import type { LanguageCode } from '@/lib/i18n';
 import { UsageMeter } from '@/components/UsageMeter';
 
 export default function ProfileScreen() {
@@ -28,7 +31,9 @@ export default function ProfileScreen() {
   const { user, signOut, resendVerification, changePassword, deleteAccount } = useAuth();
   const { savedProducts, trackedCompetitorIds } = useApp();
   const { subscription, isPro } = useSubscription();
+  const { language, supportedLanguages, setLanguage } = useLanguage();
   const [signingOut, setSigningOut] = useState(false);
+  const [showLanguage, setShowLanguage] = useState(false);
 
   // Resend verification
   const [resending, setResending] = useState(false);
@@ -72,8 +77,8 @@ export default function ProfileScreen() {
       await resendVerification();
       setResentDone(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to resend verification';
-      Alert.alert('Error', msg);
+      const msg = err instanceof Error ? err.message : t('profile.resend_failed');
+      Alert.alert(t('common.error'), msg);
     } finally {
       setResending(false);
     }
@@ -165,9 +170,9 @@ export default function ProfileScreen() {
           onPress={() => router.back()}
           activeOpacity={0.8}
         >
-          <Feather name="arrow-left" size={18} color={colors.foreground} />
+          <Feather name={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Profile</Text>
+        <Text style={[styles.headerTitle, { color: colors.foreground }]}>{t('profile.header_title')}</Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -181,7 +186,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Text style={[styles.displayName, { color: colors.foreground }]}>
-              {user.name || 'No name set'}
+              {user.name || t('profile.no_name_set')}
             </Text>
             <Text style={[styles.email, { color: colors.mutedForeground }]}>{user.email}</Text>
 
@@ -195,11 +200,11 @@ export default function ProfileScreen() {
               >
                 <Feather name="alert-triangle" size={14} color={colors.warning} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.verifyTitle, { color: colors.warning }]}>Email not verified</Text>
+                  <Text style={[styles.verifyTitle, { color: colors.warning }]}>{t('profile.email_not_verified_title')}</Text>
                   <Text style={[styles.verifyDesc, { color: colors.mutedForeground }]}>
                     {resentDone
-                      ? 'Verification email sent — check your inbox.'
-                      : 'Check your inbox or resend the link.'}
+                      ? t('profile.verification_sent_check_inbox')
+                      : t('profile.check_inbox_or_resend')}
                   </Text>
                 </View>
                 {!resentDone && (
@@ -212,7 +217,7 @@ export default function ProfileScreen() {
                     {resending ? (
                       <ActivityIndicator size="small" color={colors.warning} />
                     ) : (
-                      <Text style={[styles.resendText, { color: colors.warning }]}>Resend</Text>
+                      <Text style={[styles.resendText, { color: colors.warning }]}>{t('profile.resend_short')}</Text>
                     )}
                   </TouchableOpacity>
                 )}
@@ -224,39 +229,39 @@ export default function ProfileScreen() {
           <View style={[styles.statsRow, { borderColor: colors.border }]}>
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: colors.foreground }]}>{savedProducts.length}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Saved Products</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{t('profile.saved_products')}</Text>
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: colors.foreground }]}>{trackedCompetitorIds.size}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Tracked Stores</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{t('profile.tracked_stores')}</Text>
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: colors.foreground }]}>
-                {user.provider === 'local' ? 'Email' : user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}
+                {user.provider === 'local' ? t('profile.sign_in_method_email') : user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}
               </Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Sign-in Method</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{t('profile.sign_in_method')}</Text>
             </View>
           </View>
 
           {/* Subscription section */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SUBSCRIPTION</Text>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{t('profile.subscription_section')}</Text>
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.row, { borderBottomColor: colors.border }]}>
                 <View style={[styles.rowIcon, { backgroundColor: isPro ? `${colors.warning}22` : colors.secondary }]}>
                   <Feather name={isPro ? 'zap' : 'user'} size={15} color={isPro ? colors.warning : colors.mutedForeground} />
                 </View>
                 <View style={styles.rowContent}>
-                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Current Plan</Text>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{t('profile.current_plan')}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Text style={[styles.rowValue, { color: colors.foreground }]}>
-                      {isPro ? 'Pro' : 'Free'}
+                      {isPro ? t('common.pro') : t('common.free')}
                     </Text>
                     {isPro && subscription?.currentPeriodEnd && (
                       <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>
-                        · Renews {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                        · {t('profile.renews_on', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })}
                       </Text>
                     )}
                   </View>
@@ -267,7 +272,7 @@ export default function ProfileScreen() {
                     onPress={() => router.push('/upgrade')}
                     activeOpacity={0.85}
                   >
-                    <Text style={[styles.upgradePillText, { color: colors.primaryForeground }]}>Upgrade</Text>
+                    <Text style={[styles.upgradePillText, { color: colors.primaryForeground }]}>{t('common.upgrade')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -279,16 +284,16 @@ export default function ProfileScreen() {
 
           {/* Account section */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ACCOUNT</Text>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{t('profile.account_section')}</Text>
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.row, { borderBottomColor: colors.border }]}>
                 <View style={[styles.rowIcon, { backgroundColor: colors.secondary }]}>
                   <Feather name="user" size={15} color={colors.mutedForeground} />
                 </View>
                 <View style={styles.rowContent}>
-                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Name</Text>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{t('common.name')}</Text>
                   <Text style={[styles.rowValue, { color: colors.foreground }]}>
-                    {user.name || 'Not set'}
+                    {user.name || t('profile.name_not_set')}
                   </Text>
                 </View>
               </View>
@@ -297,7 +302,7 @@ export default function ProfileScreen() {
                   <Feather name="mail" size={15} color={colors.mutedForeground} />
                 </View>
                 <View style={styles.rowContent}>
-                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Email</Text>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{t('common.email')}</Text>
                   <Text style={[styles.rowValue, { color: colors.foreground }]}>{user.email}</Text>
                 </View>
               </View>
@@ -314,9 +319,9 @@ export default function ProfileScreen() {
                       <Feather name="lock" size={15} color={colors.mutedForeground} />
                     </View>
                     <View style={styles.rowContent}>
-                      <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>Password</Text>
+                      <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{t('common.password')}</Text>
                       <Text style={[styles.rowValue, { color: colors.foreground }]}>
-                        {pwSuccess ? 'Password updated ✓' : 'Tap to change'}
+                        {pwSuccess ? t('profile.password_updated') : t('profile.password_tap_to_change')}
                       </Text>
                     </View>
                     <Feather
@@ -330,7 +335,7 @@ export default function ProfileScreen() {
                     <View style={[styles.changePwPanel, { borderTopColor: colors.border }]}>
                       {/* Current password */}
                       <View style={styles.field}>
-                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Current password</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t('profile.current_password_short')}</Text>
                         <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                           <TextInput
                             style={[styles.input, { color: colors.foreground }]}
@@ -350,13 +355,13 @@ export default function ProfileScreen() {
 
                       {/* New password */}
                       <View style={styles.field}>
-                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>New password</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t('profile.new_password_short')}</Text>
                         <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                           <TextInput
                             style={[styles.input, { color: colors.foreground }]}
                             value={newPw}
                             onChangeText={setNewPw}
-                            placeholder="Min. 8 characters"
+                            placeholder={t('profile.new_password_placeholder')}
                             placeholderTextColor={colors.mutedForeground}
                             secureTextEntry={!showPw}
                             autoCapitalize="none"
@@ -367,13 +372,13 @@ export default function ProfileScreen() {
 
                       {/* Confirm new password */}
                       <View style={styles.field}>
-                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Confirm new password</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t('profile.confirm_new_password_short')}</Text>
                         <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
                           <TextInput
                             style={[styles.input, { color: colors.foreground }]}
                             value={newPwConfirm}
                             onChangeText={setNewPwConfirm}
-                            placeholder="Repeat new password"
+                            placeholder={t('profile.confirm_password_placeholder')}
                             placeholderTextColor={colors.mutedForeground}
                             secureTextEntry={!showPw}
                             autoCapitalize="none"
@@ -403,13 +408,63 @@ export default function ProfileScreen() {
                           <ActivityIndicator size="small" color={colors.primaryForeground} />
                         ) : (
                           <Text style={[styles.changePwBtnText, { color: colors.primaryForeground }]}>
-                            Update Password
+                            {t('profile.update_password')}
                           </Text>
                         )}
                       </TouchableOpacity>
                     </View>
                   )}
                 </>
+              )}
+            </View>
+          </View>
+
+          {/* Preferences — language */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{t('profile.language').toUpperCase()}</Text>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <TouchableOpacity
+                style={[styles.row, { borderBottomColor: 'transparent' }]}
+                onPress={() => setShowLanguage((v) => !v)}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: colors.secondary }]}>
+                  <Feather name="globe" size={15} color={colors.mutedForeground} />
+                </View>
+                <View style={styles.rowContent}>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{t('profile.language')}</Text>
+                  <Text style={[styles.rowValue, { color: colors.foreground }]}>
+                    {supportedLanguages.find((l) => l.code === language)?.nativeLabel ?? language}
+                  </Text>
+                </View>
+                <Feather name={showLanguage ? 'chevron-up' : 'chevron-down'} size={16} color={colors.mutedForeground} />
+              </TouchableOpacity>
+
+              {showLanguage && (
+                <View style={[styles.changePwPanel, { borderTopColor: colors.border, gap: 0 }]}>
+                  {supportedLanguages.map((opt) => {
+                    const active = opt.code === language;
+                    return (
+                      <TouchableOpacity
+                        key={opt.code}
+                        style={styles.langOption}
+                        onPress={() => {
+                          setShowLanguage(false);
+                          void setLanguage(opt.code as LanguageCode);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.rowContent}>
+                          <Text style={[styles.rowValue, { color: active ? colors.primary : colors.foreground }]}>
+                            {opt.nativeLabel}
+                          </Text>
+                          <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>{opt.label}</Text>
+                        </View>
+                        {active && <Feather name="check" size={16} color={colors.primary} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               )}
             </View>
           </View>
@@ -426,7 +481,7 @@ export default function ProfileScreen() {
             ) : (
               <>
                 <Feather name="log-out" size={16} color={colors.destructive} />
-                <Text style={[styles.signOutText, { color: colors.destructive }]}>Sign Out</Text>
+                <Text style={[styles.signOutText, { color: colors.destructive }]}>{t('profile.sign_out')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -510,23 +565,23 @@ export default function ProfileScreen() {
           <View style={[styles.notSignedIcon, { backgroundColor: `${colors.primary}18` }]}>
             <Feather name="user" size={32} color={colors.primary} />
           </View>
-          <Text style={[styles.notSignedTitle, { color: colors.foreground }]}>No Account</Text>
+          <Text style={[styles.notSignedTitle, { color: colors.foreground }]}>{t('profile.no_account_title')}</Text>
           <Text style={[styles.notSignedDesc, { color: colors.mutedForeground }]}>
-            Sign in to sync your saved products and tracked competitors across all your devices.
+            {t('profile.no_account_desc')}
           </Text>
           <TouchableOpacity
             style={[styles.signInBtn, { backgroundColor: colors.primary }]}
             onPress={() => router.push('/(auth)/login')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.signInBtnText, { color: colors.primaryForeground }]}>Sign In</Text>
+            <Text style={[styles.signInBtnText, { color: colors.primaryForeground }]}>{t('common.sign_in')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.registerBtn, { borderColor: colors.border, backgroundColor: colors.secondary }]}
             onPress={() => router.push('/(auth)/register')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.registerBtnText, { color: colors.foreground }]}>Create Account</Text>
+            <Text style={[styles.registerBtnText, { color: colors.foreground }]}>{t('common.create_account')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -623,6 +678,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   field: { gap: 6 },
+  langOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
   fieldLabel: { fontSize: 12, fontFamily: 'Inter_500Medium' },
   inputWrap: {
     flexDirection: 'row',

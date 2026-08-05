@@ -42,7 +42,10 @@
       "no_account": "Créer un compte",
       "footer": "L'application fonctionne sans compte. Connectez-vous pour synchroniser sur tous vos appareils.",
       "errors": {
-        "email_password_required": "L'e-mail et le mot de passe sont requis"
+        "email_password_required": "L'e-mail et le mot de passe sont requis",
+        "sign_in_failed": "Échec de la connexion",
+        "google_failed": "Échec de la connexion avec Google",
+        "apple_failed": "Échec de la connexion avec Apple"
       }
     },
     "register": {
@@ -58,7 +61,10 @@
       "have_account": "déjà un compte ?",
       "errors": {
         "email_password_required": "L'e-mail et le mot de passe sont requis",
-        "password_too_short": "Le mot de passe doit comporter au moins 8 caractères"
+        "password_too_short": "Le mot de passe doit comporter au moins 8 caractères",
+        "registration_failed": "Échec de l’inscription",
+        "google_failed": "Échec de la connexion avec Google",
+        "apple_failed": "Échec de la connexion avec Apple"
       }
     },
     "forgot_password": {
@@ -260,8 +266,38 @@
     "errors": {
       "passwords_dont_match": "Les mots de passe ne correspondent pas",
       "password_too_short": "Le nouveau mot de passe doit comporter au moins 8 caractères",
-      "all_passwords_required": "Tous les champs de mot de passe sont requis"
-    }
+      "all_passwords_required": "Tous les champs de mot de passe sont requis",
+      "password_required_to_delete": "Saisissez votre mot de passe pour confirmer la suppression."
+    },
+    "header_title": "Profil",
+    "no_name_set": "Aucun nom défini",
+    "tracked_stores": "Boutiques suivies",
+    "sign_in_method": "Méthode de connexion",
+    "sign_in_method_email": "E-mail",
+    "subscription_section": "ABONNEMENT",
+    "account_section": "COMPTE",
+    "current_plan": "Forfait actuel",
+    "renews_on": "Renouvellement le {{date}}",
+    "name_not_set": "Non défini",
+    "password_tap_to_change": "Appuyez pour changer",
+    "password_updated": "Mot de passe mis à jour ✓",
+    "current_password_short": "Mot de passe actuel",
+    "new_password_short": "Nouveau mot de passe",
+    "confirm_new_password_short": "Confirmer le nouveau mot de passe",
+    "update_password": "Mettre à jour le mot de passe",
+    "email_not_verified_title": "E-mail non vérifié",
+    "verification_sent_check_inbox": "E-mail de vérification envoyé — consultez votre boîte de réception.",
+    "check_inbox_or_resend": "Consultez votre boîte de réception ou renvoyez le lien.",
+    "resend_short": "Renvoyer",
+    "resend_failed": "Échec du renvoi de la vérification",
+    "no_account_title": "Aucun compte",
+    "no_account_desc": "Connectez-vous pour synchroniser vos produits enregistrés et vos concurrents suivis sur tous vos appareils.",
+    "danger_zone": "ZONE DE DANGER",
+    "delete_account": "Supprimer le compte",
+    "delete_account_desc": "Effacez définitivement votre compte et vos données",
+    "delete_account_confirm_title": "Supprimer le compte ?",
+    "delete_account_confirm_message": "Cela supprime définitivement votre compte et toutes vos données — produits enregistrés, conversations et informations d’abonnement. Cette action est irréversible.",
+    "confirm_with_password": "Confirmez avec votre mot de passe"
   },
   "upgrade": {
     "title": "Passer à Pro",
@@ -278,7 +314,44 @@
     "contact_support": "Contacter le support pour mettre à niveau",
     "cancel_anytime": "Annulez à tout moment. Sans engagement.",
     "already_pro": "Vous êtes déjà sur le plan Pro",
-    "coming_soon": "L'intégration de facturation complète arrive bientôt. Contactez support@productintel.ai pour mettre à niveau."
+    "coming_soon": "L'intégration de facturation complète arrive bientôt. Contactez support@productintel.ai pour mettre à niveau.",
+    "header_title": "Choisissez votre forfait",
+    "hero_title": "ProductIntel Pro",
+    "hero_subtitle": "Accès complet à tous les outils de votre arsenal de recherche de produits. Trouvez des produits gagnants avant vos concurrents.",
+    "plan_free": "Gratuit",
+    "plan_pro": "Pro",
+    "badge_current": "Actuel",
+    "badge_active": "Actif",
+    "free_10_analyses": "10 analyses IA par jour",
+    "free_search": "Recherche et découverte de produits",
+    "free_trending": "Fil des produits tendance",
+    "free_market_stats": "Statistiques d’aperçu du marché",
+    "pro_daily_picks": "Sélections IA quotidiennes",
+    "pro_ads": "Intelligence publicitaire",
+    "pro_competitors": "Analyse des concurrents",
+    "pro_unlimited": "Analyses IA illimitées",
+    "pro_export": "Exporter des rapports (CSV/PDF)",
+    "pro_support": "Support prioritaire",
+    "status_on_pro": "Vous êtes sur Pro",
+    "status_renews": "Renouvellement le {{date}}",
+    "upgrade_cta": "Passer à Pro — 29 $/mois",
+    "upgrade_opening": "Ouverture...",
+    "cancel_note": "Annulez à tout moment. Aucun engagement.",
+    "stripe_note": "Facturation sécurisée via Stripe · Bientôt disponible — appuyez pour nous contacter",
+    "cancel_subscription": "Annuler l’abonnement",
+    "canceling": "Annulation...",
+    "cancel_confirm_web": "Annuler votre abonnement Pro ? Vous passerez immédiatement au forfait Gratuit.",
+    "cancel_confirm_title": "Annuler l’abonnement",
+    "cancel_confirm_message": "Êtes-vous sûr ? Vous serez immédiatement rétrogradé au forfait Gratuit.",
+    "keep_pro": "Conserver Pro",
+    "cancel_plan": "Annuler le forfait",
+    "canceled_title": "Annulé",
+    "canceled_message": "Votre abonnement a été annulé. Vous êtes désormais sur le forfait Gratuit.",
+    "cancel_failed": "Échec de l’annulation",
+    "email_error": "Impossible d’ouvrir l’e-mail. Veuillez contacter support@productintel.ai",
+    "email_subject": "Mise à niveau ProductIntel Pro",
+    "email_body": "Bonjour,\n\nJe souhaite mettre à niveau mon compte ProductIntel vers Pro.\n\nE-mail du compte : {{email}}\n\nMerci !",
+    "checkout_failed": "Impossible de démarrer le paiement. Veuillez réessayer."
   },
   "paywall": {
     "pro_required": "Pro requis",
@@ -322,5 +395,9 @@
     "server": "Erreur serveur. Veuillez réessayer.",
     "unauthorized": "Veuillez vous connecter pour continuer.",
     "unknown": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "sample_data": {
+    "title": "Données d’exemple",
+    "body": "Les résultats IA en direct sont temporairement indisponibles. Les éléments ci-dessous sont des exemples illustratifs, et non des données de marché réelles."
   }
 }

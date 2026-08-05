@@ -9,13 +9,14 @@
  *   const { language, setLanguage, isRTL } = useLanguage();
  */
 
-import React, { createContext, useCallback, useContext, useState } from 'react';
-import { Alert, I18nManager, Platform } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Alert, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
 import i18n, {
   type LanguageCode,
   SUPPORTED_LANGUAGES,
   type LanguageOption,
+  applyLayoutDirection,
   isRTLLanguage,
   storeLanguage,
 } from '@/lib/i18n';
@@ -37,6 +38,12 @@ interface LanguageProviderProps {
 export function LanguageProvider({ children, initialLanguage }: LanguageProviderProps) {
   const [language, setLanguageState] = useState<LanguageCode>(initialLanguage);
 
+  // Ensure layout direction matches the active language on mount.
+  // On web this flips document.documentElement.dir immediately.
+  useEffect(() => {
+    applyLayoutDirection(initialLanguage);
+  }, [initialLanguage]);
+
   const setLanguage = useCallback(async (code: LanguageCode) => {
     if (code === language) return;
 
@@ -46,10 +53,11 @@ export function LanguageProvider({ children, initialLanguage }: LanguageProvider
     await i18n.changeLanguage(code);
     setLanguageState(code);
 
-    if (willChangeRTL) {
-      I18nManager.forceRTL(isRTLLanguage(code));
+    // Apply the new layout direction (native forceRTL / web document dir).
+    applyLayoutDirection(code);
 
-      // RTL layout changes require a reload
+    if (willChangeRTL) {
+      // RTL layout changes require a reload on native to fully take effect.
       if (Platform.OS !== 'web') {
         Alert.alert(
           i18n.t('profile.language_restart_title'),

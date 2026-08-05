@@ -42,7 +42,10 @@
       "no_account": "Create an account",
       "footer": "The app works without an account. Sign in to sync across devices.",
       "errors": {
-        "email_password_required": "Email and password are required"
+        "email_password_required": "Email and password are required",
+        "sign_in_failed": "Sign in failed",
+        "google_failed": "Google sign-in failed",
+        "apple_failed": "Apple sign-in failed"
       }
     },
     "register": {
@@ -58,7 +61,10 @@
       "have_account": "already have an account?",
       "errors": {
         "email_password_required": "Email and password are required",
-        "password_too_short": "Password must be at least 8 characters"
+        "password_too_short": "Password must be at least 8 characters",
+        "registration_failed": "Registration failed",
+        "google_failed": "Google sign-in failed",
+        "apple_failed": "Apple sign-in failed"
       }
     },
     "forgot_password": {
@@ -257,10 +263,40 @@
     "tracked_competitors": "Tracked Competitors",
     "member_since": "Member since {{date}}",
     "version": "ProductIntel AI v{{version}}",
+    "header_title": "Profile",
+    "no_name_set": "No name set",
+    "tracked_stores": "Tracked Stores",
+    "sign_in_method": "Sign-in Method",
+    "sign_in_method_email": "Email",
+    "subscription_section": "SUBSCRIPTION",
+    "account_section": "ACCOUNT",
+    "current_plan": "Current Plan",
+    "renews_on": "Renews {{date}}",
+    "name_not_set": "Not set",
+    "password_tap_to_change": "Tap to change",
+    "password_updated": "Password updated ✓",
+    "current_password_short": "Current password",
+    "new_password_short": "New password",
+    "confirm_new_password_short": "Confirm new password",
+    "update_password": "Update Password",
+    "email_not_verified_title": "Email not verified",
+    "verification_sent_check_inbox": "Verification email sent — check your inbox.",
+    "check_inbox_or_resend": "Check your inbox or resend the link.",
+    "resend_short": "Resend",
+    "resend_failed": "Failed to resend verification",
+    "no_account_title": "No Account",
+    "no_account_desc": "Sign in to sync your saved products and tracked competitors across all your devices.",
+    "danger_zone": "DANGER ZONE",
+    "delete_account": "Delete Account",
+    "delete_account_desc": "Permanently erase your account and data",
+    "delete_account_confirm_title": "Delete account?",
+    "delete_account_confirm_message": "This permanently deletes your account and all data — saved products, conversations, and subscription info. This cannot be undone.",
+    "confirm_with_password": "Confirm with your password",
     "errors": {
       "passwords_dont_match": "Passwords do not match",
       "password_too_short": "New password must be at least 8 characters",
-      "all_passwords_required": "All password fields are required"
+      "all_passwords_required": "All password fields are required",
+      "password_required_to_delete": "Enter your password to confirm deletion."
     }
   },
   "upgrade": {
@@ -278,7 +314,44 @@
     "contact_support": "Contact support to upgrade",
     "cancel_anytime": "Cancel anytime. No commitment.",
     "already_pro": "You're already on the Pro plan",
-    "coming_soon": "Full billing integration coming soon. Contact support@productintel.ai to upgrade."
+    "coming_soon": "Full billing integration coming soon. Contact support@productintel.ai to upgrade.",
+    "header_title": "Choose Your Plan",
+    "hero_title": "ProductIntel Pro",
+    "hero_subtitle": "Full access to every tool in your product research arsenal. Find winning products before your competitors do.",
+    "plan_free": "Free",
+    "plan_pro": "Pro",
+    "badge_current": "Current",
+    "badge_active": "Active",
+    "free_10_analyses": "10 AI analyses per day",
+    "free_search": "Product search & discovery",
+    "free_trending": "Trending products feed",
+    "free_market_stats": "Market overview stats",
+    "pro_daily_picks": "Daily AI Picks",
+    "pro_ads": "Ads Intelligence",
+    "pro_competitors": "Competitor Analysis",
+    "pro_unlimited": "Unlimited AI analyses",
+    "pro_export": "Export reports (CSV/PDF)",
+    "pro_support": "Priority support",
+    "status_on_pro": "You're on Pro",
+    "status_renews": "Renews {{date}}",
+    "upgrade_cta": "Upgrade to Pro — $29/mo",
+    "upgrade_opening": "Opening...",
+    "cancel_note": "Cancel anytime. No lock-in contracts.",
+    "stripe_note": "Secure billing via Stripe · Coming soon — tap to contact us",
+    "cancel_subscription": "Cancel Subscription",
+    "canceling": "Canceling...",
+    "cancel_confirm_web": "Cancel your Pro subscription? You will be moved to the Free plan immediately.",
+    "cancel_confirm_title": "Cancel Subscription",
+    "cancel_confirm_message": "Are you sure? You will be downgraded to the Free plan immediately.",
+    "keep_pro": "Keep Pro",
+    "cancel_plan": "Cancel Plan",
+    "canceled_title": "Canceled",
+    "canceled_message": "Your subscription has been canceled. You are now on the Free plan.",
+    "cancel_failed": "Cancel failed",
+    "email_error": "Could not open email. Please contact support@productintel.ai",
+    "email_subject": "ProductIntel Pro Upgrade",
+    "email_body": "Hi,\n\nI'd like to upgrade my ProductIntel account to Pro.\n\nAccount email: {{email}}\n\nThanks!",
+    "checkout_failed": "Could not start checkout. Please try again."
   },
   "paywall": {
     "pro_required": "Pro Required",
@@ -322,5 +395,9 @@
     "server": "Server error. Please try again.",
     "unauthorized": "Please sign in to continue.",
     "unknown": "Something went wrong. Please try again."
+  },
+  "sample_data": {
+    "title": "Sample data",
+    "body": "Live AI results are temporarily unavailable. The items below are illustrative examples, not real market data."
   }
 }

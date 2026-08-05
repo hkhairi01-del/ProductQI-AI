@@ -13,6 +13,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useFirebaseAuth } from '@/context/FirebaseAuthContext';
@@ -21,6 +22,7 @@ export default function RegisterScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { signUp } = useAuth();
   const { signInWithGoogle, signInWithApple, isGoogleConfigured } = useFirebaseAuth();
   // Apple sign-in is only shown on iOS when Firebase is configured
@@ -44,11 +46,11 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!email.trim() || !password) {
-      setError('Email and password are required');
+      setError(t('auth.register.errors.email_password_required'));
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('auth.register.errors.password_too_short'));
       return;
     }
     setError(null);
@@ -57,7 +59,7 @@ export default function RegisterScreen() {
       await signUp(email.trim(), password, name.trim() || undefined);
       navigateAfterAuth();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(err instanceof Error ? err.message : t('auth.register.errors.registration_failed'));
     } finally {
       setLoading(false);
     }
@@ -70,7 +72,7 @@ export default function RegisterScreen() {
       await signInWithGoogle();
       navigateAfterAuth();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Google sign-in failed';
+      const message = err instanceof Error ? err.message : t('auth.register.errors.google_failed');
       if (!message.toLowerCase().includes('cancel')) {
         setError(message);
       }
@@ -86,7 +88,7 @@ export default function RegisterScreen() {
       await signInWithApple();
       navigateAfterAuth();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Apple sign-in failed';
+      const message = err instanceof Error ? err.message : t('auth.register.errors.apple_failed');
       if (!message.toLowerCase().includes('cancel') && !message.includes('ERR_CANCELED')) {
         setError(message);
       }
@@ -126,9 +128,9 @@ export default function RegisterScreen() {
           <View style={[styles.logoIcon, { backgroundColor: `${colors.primary}22` }]}>
             <Feather name="cpu" size={28} color={colors.primary} />
           </View>
-          <Text style={[styles.appName, { color: colors.foreground }]}>Create Account</Text>
+          <Text style={[styles.appName, { color: colors.foreground }]}>{t('auth.register.title')}</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
-            Save products, track competitors, and sync across all your devices.
+            {t('auth.register.tagline')}
           </Text>
         </View>
 
@@ -137,7 +139,7 @@ export default function RegisterScreen() {
           {/* Name (optional) */}
           <View style={styles.field}>
             <Text style={[styles.label, { color: colors.foreground }]}>
-              Name <Text style={{ color: colors.mutedForeground }}>(optional)</Text>
+              {t('auth.register.name_label')} <Text style={{ color: colors.mutedForeground }}>{t('common.optional')}</Text>
             </Text>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="user" size={16} color={colors.mutedForeground} />
@@ -145,7 +147,7 @@ export default function RegisterScreen() {
                 style={[styles.input, { color: colors.foreground }]}
                 value={name}
                 onChangeText={setName}
-                placeholder="Your name"
+                placeholder={t('auth.register.name_placeholder')}
                 placeholderTextColor={colors.mutedForeground}
                 autoCapitalize="words"
                 textContentType="name"
@@ -156,14 +158,14 @@ export default function RegisterScreen() {
 
           {/* Email */}
           <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>Email</Text>
+            <Text style={[styles.label, { color: colors.foreground }]}>{t('common.email')}</Text>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="mail" size={16} color={colors.mutedForeground} />
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="you@example.com"
+                placeholder={t('auth.register.email_placeholder')}
                 placeholderTextColor={colors.mutedForeground}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -176,14 +178,14 @@ export default function RegisterScreen() {
 
           {/* Password */}
           <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>Password</Text>
+            <Text style={[styles.label, { color: colors.foreground }]}>{t('common.password')}</Text>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="lock" size={16} color={colors.mutedForeground} />
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Min. 8 characters"
+                placeholder={t('auth.register.password_placeholder')}
                 placeholderTextColor={colors.mutedForeground}
                 secureTextEntry={!showPassword}
                 textContentType="newPassword"
@@ -201,7 +203,7 @@ export default function RegisterScreen() {
             </View>
             {password.length > 0 && password.length < 8 && (
               <Text style={[styles.hint, { color: colors.warning }]}>
-                {8 - password.length} more characters needed
+                {t('auth.register.password_hint', { count: 8 - password.length })}
               </Text>
             )}
           </View>
@@ -228,7 +230,7 @@ export default function RegisterScreen() {
               <ActivityIndicator size="small" color={colors.mutedForeground} />
             ) : (
               <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-                Create Account
+                {t('auth.register.create_btn')}
               </Text>
             )}
           </TouchableOpacity>
@@ -238,7 +240,7 @@ export default function RegisterScreen() {
             <>
               <View style={styles.divider}>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>or continue with</Text>
+                <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>{t('common.or_continue_with')}</Text>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
               </View>
 
@@ -256,7 +258,7 @@ export default function RegisterScreen() {
                     <>
                       <Feather name="chrome" size={18} color={colors.foreground} />
                       <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                        Continue with Google
+                        {t('common.continue_with_google')}
                       </Text>
                     </>
                   )}
@@ -277,7 +279,7 @@ export default function RegisterScreen() {
                     <>
                       <Feather name="command" size={18} color={colors.foreground} />
                       <Text style={[styles.socialBtnText, { color: colors.foreground }]}>
-                        Continue with Apple
+                        {t('common.continue_with_apple')}
                       </Text>
                     </>
                   )}
@@ -289,7 +291,7 @@ export default function RegisterScreen() {
           {/* Divider — sign in */}
           <View style={styles.divider}>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>already have an account?</Text>
+            <Text style={[styles.dividerText, { color: colors.mutedForeground }]}>{t('auth.register.have_account')}</Text>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
           </View>
 
@@ -299,7 +301,7 @@ export default function RegisterScreen() {
             onPress={() => router.replace('/(auth)/login')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>Sign In</Text>
+            <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>{t('common.sign_in')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

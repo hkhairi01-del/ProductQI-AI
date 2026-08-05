@@ -20,6 +20,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonProductCard } from '@/components/SkeletonCard';
 import { CategoryPills } from '@/components/CategoryPills';
 import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import { SampleDataBanner } from '@/components/SampleDataBanner';
 import { useSubscription } from '@/context/SubscriptionContext';
 import type { Competitor } from '@/types';
 
@@ -209,6 +210,7 @@ export default function IntelScreen() {
               <SectionHeader title={t('intel.market_overview')} icon="trending-up" />
               <View style={styles.disclaimerWrap}>
                 <AIDisclaimerNote variant="banner" />
+                {(statsData?.isSampleData || compData?.isSampleData) && <SampleDataBanner />}
               </View>
               <View style={styles.marketGrid}>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

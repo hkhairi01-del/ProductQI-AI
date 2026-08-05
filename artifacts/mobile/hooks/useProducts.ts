@@ -8,7 +8,7 @@ export function useTrendingProducts(country = 'US', category = 'all') {
   return useQuery({
     queryKey: ['products', 'trending', country, category],
     queryFn: () =>
-      apiFetch<{ products: Product[] }>(
+      apiFetch<{ products: Product[]; isSampleData?: boolean }>(
         `${getBase()}/products/trending?country=${country}&category=${encodeURIComponent(category)}&limit=20`
       ),
     staleTime: 5 * 60 * 1000,
@@ -20,7 +20,7 @@ export function useDailyPicks() {
   return useQuery({
     queryKey: ['products', 'daily-picks'],
     queryFn: () =>
-      apiFetch<{ picks: Product[] }>(`${getBase()}/products/daily-picks`),
+      apiFetch<{ picks: Product[]; isSampleData?: boolean }>(`${getBase()}/products/daily-picks`),
     staleTime: 60 * 60 * 1000,
     retry: 1,
   });
@@ -40,7 +40,7 @@ export function useProductSearch(query: string, filters: Partial<ProductFilters>
   return useQuery({
     queryKey: ['products', 'search', query, filters],
     queryFn: () =>
-      apiFetch<{ products: Product[]; total: number; query: string }>(
+      apiFetch<{ products: Product[]; total: number; query: string; isSampleData?: boolean }>(
         `${getBase()}/products/search?${params.toString()}`
       ),
     staleTime: 3 * 60 * 1000,
@@ -71,6 +71,7 @@ export function useDashboardStats() {
           category: string;
           urgency: 'high' | 'medium' | 'low';
         }[];
+        isSampleData?: boolean;
       }>(`${getBase()}/dashboard-stats`),
     staleTime: 30 * 60 * 1000,
     retry: 2,
