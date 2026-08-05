@@ -1,0 +1,195 @@
+You are the lead engineer responsible for shipping ProductIntel AI to production.
+
+Your objective is to make the entire application production-ready.
+
+IMPORTANT RULES
+
+- Never replace working code.
+- Never remove existing features.
+- Reuse the current architecture.
+- Fix problems instead of rewriting modules.
+- Every feature must work with real data.
+- No placeholders, mock data, fake implementations or TODOs.
+- Continue from the current project state only.
+
+========================================
+PHASE 1 — COMPLETE AUDIT
+========================================
+
+Audit the entire repository:
+
+- Mobile
+- API server
+- Database
+- Authentication
+- AI services
+- Billing
+- Email
+- Security
+- Performance
+- Build configuration
+
+Identify every:
+
+- Bug
+- Crash
+- Runtime error
+- Edge case
+- Memory leak
+- Security issue
+- Missing validation
+- Missing error handling
+- Production blocker
+
+Fix everything automatically whenever possible.
+
+========================================
+PHASE 2 — STABILIZE THE PRODUCT
+========================================
+
+Verify every feature:
+
+Authentication
+Email verification
+Password reset
+Profile
+Dashboard
+Discover
+Search
+Product Details
+AI Product Analysis
+AI Chat
+History
+Subscriptions
+Usage limits
+Rate limiting
+Database persistence
+Session handling
+Notifications
+Deep links
+
+Everything must function correctly.
+
+========================================
+PHASE 3 — INTERNATIONALIZATION
+========================================
+
+Implement complete i18n.
+
+Supported languages:
+
+- English
+- French
+- Spanish
+- Arabic (RTL)
+
+Requirements:
+
+- Extract every visible string.
+- Create locale files.
+- Automatic device language detection.
+- Manual language selector in Settings/Profile.
+- Persist selected language.
+- Full RTL support.
+- English fallback.
+- Localized dates, numbers and currencies.
+- Do not translate AI responses automatically.
+
+========================================
+PHASE 4 — UI/UX POLISH
+========================================
+
+Improve:
+
+- Loading states
+- Empty states
+- Error states
+- Skeleton loaders
+- Animations
+- Accessibility
+- Responsive layouts
+- RTL layouts
+- Dark mode compatibility
+- Performance
+
+========================================
+PHASE 5 — SECURITY
+========================================
+
+Verify:
+
+Authentication
+Authorization
+JWT/session security
+Input validation
+API protection
+Rate limiting
+XSS
+CSRF
+SQL injection protection
+Secrets handling
+Environment variables
+
+========================================
+PHASE 6 — PERFORMANCE
+========================================
+
+Optimize:
+
+Rendering
+API calls
+Database queries
+Caching
+Image loading
+Bundle size
+Memory usage
+
+========================================
+PHASE 7 — CLEANUP
+========================================
+
+Remove:
+
+Dead code
+Unused imports
+Unused packages
+Duplicate logic
+
+Without breaking anything.
+
+========================================
+PHASE 8 — TESTING
+========================================
+
+Test every screen and every API.
+
+Fix all issues found.
+
+Build until there are:
+
+- Zero TypeScript errors
+- Zero lint errors
+- Zero build failures
+
+========================================
+PHASE 9 — FINAL REPORT
+========================================
+
+Produce a Production Readiness Report including:
+
+- All issues fixed
+- Files modified
+- Remaining manual tasks only
+- Security status
+- Performance status
+- Internationalization status
+- Launch readiness score
+- Overall production readiness percentage
+
+Do not stop after each task.
+
+Continue working until every possible task has been completed automatically.
+
+Only stop when the remaining work requires external accounts or manual actions (Apple Developer, Firebase Console, Stripe account, App Store Connect, Google Play Console, DNS, or other third-party services).
+
+Do not ask for confirmation between tasks.

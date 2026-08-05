@@ -30,6 +30,7 @@ interface AuthContextValue {
   resetPassword: (resetToken: string, newPassword: string) => Promise<void>;
   resendVerification: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  deleteAccount: (password?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -218,6 +219,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [token]);
 
+  /** Permanently delete the account and all associated data. */
+  const deleteAccount = useCallback(async (password?: string) => {
+    if (!token) throw new Error('Not authenticated');
+    await authFetch('/account', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(password ? { password } : {}),
+    });
+    setToken(null);
+    setUser(null);
+    await Promise.all([
+      AsyncStorage.removeItem(AUTH_TOKEN_KEY),
+      AsyncStorage.removeItem(AUTH_USER_KEY),
+    ]);
+  }, [token]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -233,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         resetPassword,
         resendVerification,
         changePassword,
+        deleteAccount,
       }}
     >
       {children}

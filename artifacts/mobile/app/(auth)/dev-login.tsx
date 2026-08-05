@@ -1,9 +1,11 @@
 /**
  * DEV-ONLY: Auto-login page for UI testing / screenshots.
- * Signs in with the QA test account and navigates to the requested path.
+ * Signs in using credentials supplied via environment variables — no
+ * credentials are ever hardcoded in the bundle.
  * Blocked in production — redirects to /login immediately.
  *
- * Usage: navigate to /(auth)/dev-login to authenticate.
+ * Usage: set EXPO_PUBLIC_DEV_LOGIN_EMAIL and EXPO_PUBLIC_DEV_LOGIN_PASSWORD,
+ * then navigate to /(auth)/dev-login to authenticate.
  */
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
@@ -16,7 +18,10 @@ export default function DevAutoLogin() {
   const [status, setStatus] = useState('Signing in…');
 
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production') {
+    const email = process.env.EXPO_PUBLIC_DEV_LOGIN_EMAIL;
+    const password = process.env.EXPO_PUBLIC_DEV_LOGIN_PASSWORD;
+
+    if (process.env.NODE_ENV === 'production' || !email || !password) {
       router.replace('/(auth)/login');
       return;
     }
@@ -24,7 +29,7 @@ export default function DevAutoLogin() {
     (async () => {
       try {
         setStatus('Authenticating with QA account…');
-        await signIn('qa_test_20260803@productintel.test', 'Audited999!');
+        await signIn(email, password);
         setStatus('Authenticated — redirecting…');
         router.replace('/');
       } catch (err) {

@@ -13,6 +13,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
@@ -23,7 +24,8 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut, resendVerification, changePassword } = useAuth();
+  const { t } = useTranslation();
+  const { user, signOut, resendVerification, changePassword, deleteAccount } = useAuth();
   const { savedProducts, trackedCompetitorIds } = useApp();
   const { subscription, isPro } = useSubscription();
   const [signingOut, setSigningOut] = useState(false);
@@ -45,12 +47,12 @@ export default function ProfileScreen() {
   const handleSignOut = () => {
     if (Platform.OS === 'web') {
       // eslint-disable-next-line no-alert
-      if (window.confirm('Are you sure you want to sign out?')) doSignOut();
+      if (window.confirm(t('profile.sign_out_confirm_message'))) doSignOut();
       return;
     }
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: doSignOut },
+    Alert.alert(t('profile.sign_out_confirm_title'), t('profile.sign_out_confirm_message'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('profile.sign_out'), style: 'destructive', onPress: doSignOut },
     ]);
   };
 
@@ -81,15 +83,15 @@ export default function ProfileScreen() {
     setPwError(null);
     setPwSuccess(false);
     if (!currentPw || !newPw || !newPwConfirm) {
-      setPwError('All fields are required.');
+      setPwError(t('profile.errors.all_passwords_required'));
       return;
     }
     if (newPw.length < 8) {
-      setPwError('New password must be at least 8 characters.');
+      setPwError(t('profile.errors.password_too_short'));
       return;
     }
     if (newPw !== newPwConfirm) {
-      setPwError('New passwords do not match.');
+      setPwError(t('profile.errors.passwords_dont_match'));
       return;
     }
     setChangingPw(true);
@@ -100,12 +102,52 @@ export default function ProfileScreen() {
       setNewPw('');
       setNewPwConfirm('');
       setShowChangePw(false);
-      Alert.alert('Success', 'Your password has been updated.');
+      Alert.alert(t('common.ok'), t('profile.password_changed'));
     } catch (err: unknown) {
-      setPwError(err instanceof Error ? err.message : 'Password change failed.');
+      setPwError(err instanceof Error ? err.message : t('errors.unknown'));
     } finally {
       setChangingPw(false);
     }
+  };
+
+  // Delete account
+  const [showDelete, setShowDelete] = useState(false);
+  const [deletePw, setDeletePw] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const doDeleteAccount = async () => {
+    setDeleteError(null);
+    if (user?.provider === 'local' && !deletePw) {
+      setDeleteError(t('profile.errors.password_required_to_delete', 'Enter your password to confirm deletion.'));
+      return;
+    }
+    setDeleting(true);
+    try {
+      await deleteAccount(user?.provider === 'local' ? deletePw : undefined);
+      router.replace('/');
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : t('errors.unknown', 'Something went wrong'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    const title = t('profile.delete_account_confirm_title', 'Delete account?');
+    const msg = t(
+      'profile.delete_account_confirm_message',
+      'This permanently deletes your account and all data — saved products, conversations, and subscription info. This cannot be undone.',
+    );
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line no-alert
+      if (window.confirm(`${title}\n\n${msg}`)) doDeleteAccount();
+      return;
+    }
+    Alert.alert(title, msg, [
+      { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+      { text: t('profile.delete_account', 'Delete Account'), style: 'destructive', onPress: doDeleteAccount },
+    ]);
   };
 
   const topInset = Platform.OS === 'web' ? 16 : insets.top;
@@ -388,6 +430,79 @@ export default function ProfileScreen() {
               </>
             )}
           </TouchableOpacity>
+
+          {/* Danger zone — delete account (App Store compliance) */}
+          <View style={[styles.section, { marginTop: 24 }]}>
+            <Text style={[styles.sectionTitle, { color: colors.destructive }]}>
+              {t('profile.danger_zone', 'DANGER ZONE')}
+            </Text>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: `${colors.destructive}44` }]}>
+              <TouchableOpacity
+                style={[styles.row, { borderBottomColor: 'transparent' }]}
+                onPress={() => { setShowDelete((v) => !v); setDeleteError(null); }}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: `${colors.destructive}18` }]}>
+                  <Feather name="trash-2" size={15} color={colors.destructive} />
+                </View>
+                <View style={styles.rowContent}>
+                  <Text style={[styles.rowLabel, { color: colors.mutedForeground }]}>
+                    {t('profile.delete_account', 'Delete Account')}
+                  </Text>
+                  <Text style={[styles.rowValue, { color: colors.destructive }]}>
+                    {t('profile.delete_account_desc', 'Permanently erase your account and data')}
+                  </Text>
+                </View>
+                <Feather name={showDelete ? 'chevron-up' : 'chevron-down'} size={16} color={colors.mutedForeground} />
+              </TouchableOpacity>
+
+              {showDelete && (
+                <View style={[styles.changePwPanel, { borderTopColor: colors.border }]}>
+                  {user.provider === 'local' && (
+                    <View style={styles.field}>
+                      <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
+                        {t('profile.confirm_with_password', 'Confirm with your password')}
+                      </Text>
+                      <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+                        <TextInput
+                          style={[styles.input, { color: colors.foreground }]}
+                          value={deletePw}
+                          onChangeText={setDeletePw}
+                          placeholder="••••••••"
+                          placeholderTextColor={colors.mutedForeground}
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                        />
+                      </View>
+                    </View>
+                  )}
+
+                  {deleteError && (
+                    <View style={[styles.errorBox, { backgroundColor: `${colors.destructive}14`, borderColor: `${colors.destructive}38` }]}>
+                      <Feather name="alert-circle" size={13} color={colors.destructive} />
+                      <Text style={[styles.errorText, { color: colors.destructive }]}>{deleteError}</Text>
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.changePwBtn, { backgroundColor: colors.destructive, opacity: deleting ? 0.7 : 1 }]}
+                    onPress={confirmDeleteAccount}
+                    disabled={deleting}
+                    activeOpacity={0.85}
+                  >
+                    {deleting ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={[styles.changePwBtnText, { color: '#fff' }]}>
+                        {t('profile.delete_account', 'Delete Account')}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
         </>
       ) : (
         /* Not signed in state */

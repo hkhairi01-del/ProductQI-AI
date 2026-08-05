@@ -12,6 +12,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -34,6 +35,7 @@ export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { features } = useSubscription();
   const [selectedCategory, setSelectedCategory] = React.useState('all');
@@ -87,7 +89,7 @@ export default function DashboardScreen() {
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>
-            Good {getTimeOfDay()}
+            {t(`dashboard.greeting_${getTimeOfDay()}`)}
           </Text>
           <Text style={[styles.appName, { color: colors.foreground }]}>ProductIntel</Text>
         </View>
@@ -119,12 +121,12 @@ export default function DashboardScreen() {
         ) : statsError || !stats ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load market stats. Pull to refresh.</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
           </View>
         ) : (
           <>
             <StatCard
-              label="Products Tracked"
+              label={t('dashboard.products_tracked')}
               value={fmtNum(stats.productsTracked as number)}
               icon="package"
               accent={colors.primary}
@@ -132,20 +134,20 @@ export default function DashboardScreen() {
               trendValue={`+${stats.marketGrowthPct}%`}
             />
             <StatCard
-              label="Trending Today"
+              label={t('dashboard.trending_today')}
               value={fmtNum(stats.trendingToday as number)}
               icon="trending-up"
               accent={colors.hot}
               trend="up"
-              trendValue="vs yesterday"
+              trendValue={t('dashboard.vs_yesterday')}
             />
             <StatCard
-              label="New Opportunities"
+              label={t('dashboard.new_opportunities')}
               value={fmtNum(stats.newOpportunities as number)}
               icon="zap"
               accent={colors.accent}
               trend="up"
-              trendValue="this week"
+              trendValue={t('dashboard.this_week')}
             />
           </>
         )}
@@ -157,7 +159,7 @@ export default function DashboardScreen() {
       {/* Market Insights */}
       {insights.length > 0 && (
         <View style={styles.section}>
-          <SectionHeader title="Market Insights" icon="bar-chart-2" />
+          <SectionHeader title={t('dashboard.market_insights')} icon="bar-chart-2" />
           <View style={styles.insightsCol}>
             {insights.slice(0, 2).map((ins, i) => (
               <View
@@ -218,8 +220,8 @@ export default function DashboardScreen() {
       {/* Daily AI Picks */}
       <View style={styles.section}>
         <SectionHeader
-          title="Daily AI Picks"
-          subtitle={features.dailyPicks ? "Updated every morning" : "Pro feature"}
+          title={t('dashboard.daily_picks_title')}
+          subtitle={features.dailyPicks ? t('dashboard.daily_picks_subtitle') : t('dashboard.daily_picks_pro_label')}
           icon="star"
           iconColor={colors.warning}
           badge={features.dailyPicks && picks.length ? picks.length : undefined}
@@ -235,13 +237,13 @@ export default function DashboardScreen() {
               <Feather name="lock" size={16} color={colors.warning} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.picksLockedTitle, { color: colors.foreground }]}>Daily AI Picks — Pro</Text>
+              <Text style={[styles.picksLockedTitle, { color: colors.foreground }]}>{t('dashboard.daily_picks_title')} — Pro</Text>
               <Text style={[styles.picksLockedDesc, { color: colors.mutedForeground }]}>
-                Early-mover opportunities, updated every morning
+                {t('dashboard.daily_picks_pro_desc')}
               </Text>
             </View>
             <View style={[styles.picksUpgradeBadge, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.picksUpgradeBadgeText, { color: colors.primaryForeground }]}>Upgrade</Text>
+              <Text style={[styles.picksUpgradeBadgeText, { color: colors.primaryForeground }]}>{t('common.upgrade')}</Text>
             </View>
           </TouchableOpacity>
         ) : picksLoading ? (
@@ -255,12 +257,12 @@ export default function DashboardScreen() {
         ) : picksError ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load today's picks. Pull to refresh.</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
           </View>
         ) : picks.length === 0 ? (
           <View style={[styles.picksEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Feather name="star" size={22} color={colors.mutedForeground} />
-            <Text style={[styles.picksEmptyText, { color: colors.mutedForeground }]}>No picks available yet. Check back tomorrow.</Text>
+            <Text style={[styles.picksEmptyText, { color: colors.mutedForeground }]}>{t('dashboard.daily_picks_subtitle')}</Text>
           </View>
         ) : (
           <FlatList
@@ -279,7 +281,7 @@ export default function DashboardScreen() {
                 <View style={styles.pickTop}>
                   <View style={[styles.aiPickBadge, { backgroundColor: `${colors.warning}22` }]}>
                     <Feather name="star" size={10} color={colors.warning} />
-                    <Text style={[styles.aiPickText, { color: colors.warning }]}>PICK</Text>
+                    <Text style={[styles.aiPickText, { color: colors.warning }]}>{t('dashboard.pick_badge')}</Text>
                   </View>
                   <Text style={[styles.pickScore, { color: colors.primary }]}>{item.aiScore}</Text>
                 </View>
@@ -307,7 +309,7 @@ export default function DashboardScreen() {
 
       {/* Category Filter */}
       <View style={styles.section}>
-        <SectionHeader title="Trending Now" icon="zap" iconColor={colors.hot} />
+        <SectionHeader title={t('dashboard.trending_now')} icon="zap" iconColor={colors.hot} />
         <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
       </View>
 
@@ -318,12 +320,12 @@ export default function DashboardScreen() {
         ) : trendingError ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>Could not load trending products. Pull to refresh.</Text>
+            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>{t('dashboard.error_stats')}</Text>
           </View>
         ) : trending.length === 0 ? (
           <View style={[styles.trendingEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Feather name="zap" size={24} color={colors.mutedForeground} />
-            <Text style={[styles.trendingEmptyText, { color: colors.mutedForeground }]}>No trending products found for this category.</Text>
+            <Text style={[styles.trendingEmptyText, { color: colors.mutedForeground }]}>{t('discover.no_results_description')}</Text>
           </View>
         ) : (
           trending.map((product: Product) => (

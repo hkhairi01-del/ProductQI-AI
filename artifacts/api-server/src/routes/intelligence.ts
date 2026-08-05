@@ -37,9 +37,22 @@ const CURRENT_YEAR = new Date().getFullYear();
 router.use(intelligenceLimiter);
 
 // ─── AI Product Recommendation ────────────────────────────────────────────────
+/** Coerce a value to a bounded, finite number — rejects NaN/Infinity/oversized inputs. */
+function num(v: unknown, max = 1_000_000_000): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-max, Math.min(max, n));
+}
+
+/** Coerce a value to a length-capped, sanitized string for prompt embedding. */
+function str(v: unknown, maxLen: number): string | undefined {
+  if (typeof v !== "string") return undefined;
+  return v.replace(/[`"\\]/g, "").slice(0, maxLen).trim() || undefined;
+}
+
 router.post("/products/recommendation", requireAuth, trackAnalysis, async (req, res) => {
   try {
-    const p = req.body as {
+    const raw = req.body as {
       id?: string;
       title?: string;
       category?: string;
@@ -59,6 +72,29 @@ router.post("/products/recommendation", requireAuth, trackAnalysis, async (req, 
       revenueEstimate?: number;
       reviewAvg?: number;
       reviewCount?: number;
+    };
+
+    // Validate + sanitize all inputs before embedding them in the AI prompt.
+    const p = {
+      id: str(raw.id, 120),
+      title: str(raw.title, 300),
+      category: str(raw.category, 80),
+      platform: str(raw.platform, 80),
+      saturationLevel: str(raw.saturationLevel, 40),
+      trendDirection: str(raw.trendDirection, 40),
+      aiScore: num(raw.aiScore, 100),
+      trendScore: num(raw.trendScore, 100),
+      saturationScore: num(raw.saturationScore, 100),
+      growthPercent: num(raw.growthPercent, 100_000),
+      profitMarginEst: num(raw.profitMarginEst, 100),
+      competitorCount: num(raw.competitorCount),
+      price: num(raw.price),
+      priceMin: num(raw.priceMin),
+      priceMax: num(raw.priceMax),
+      monthlyOrders: num(raw.monthlyOrders),
+      revenueEstimate: num(raw.revenueEstimate),
+      reviewAvg: num(raw.reviewAvg, 5),
+      reviewCount: num(raw.reviewCount),
     };
 
     if (!p.title || !p.id) {
@@ -516,12 +552,12 @@ router.post("/chat/stream", requireAuth, trackAnalysis, async (req, res) => {
     return;
   }
 
-  const { message, history = [] } = req.body as {
-    message: string;
-    history: { role: string; content: string }[];
+  const { message, history: rawHistory = [] } = req.body as {
+    message?: unknown;
+    history?: unknown;
   };
 
-  const trimmed = message?.trim();
+  const trimmed = typeof message === "string" ? message.trim() : "";
   if (!trimmed) {
     res.status(400).json({ error: "message is required" });
     return;
@@ -530,6 +566,20 @@ router.post("/chat/stream", requireAuth, trackAnalysis, async (req, res) => {
     res.status(400).json({ error: "Message too long (max 4000 characters)" });
     return;
   }
+
+  // Validate history: must be an array of {role, content} with sane bounds.
+  if (!Array.isArray(rawHistory)) {
+    res.status(400).json({ error: "history must be an array" });
+    return;
+  }
+  const history = rawHistory
+    .filter(
+      (m): m is { role: string; content: string } =>
+        !!m && typeof m === "object" &&
+        typeof (m as { role?: unknown }).role === "string" &&
+        typeof (m as { content?: unknown }).content === "string",
+    )
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -557,7 +607,7 @@ Be concise but thorough. Use line breaks for readability. Do not use emojis. Do 
         role: (m.role === "assistant" ? "model" : "user") as "user" | "model",
         parts: [{ text: m.content }],
       })),
-      { role: "user" as const, parts: [{ text: message }] },
+      { role: "user" as const, parts: [{ text: trimmed }] },
     ];
 
     const stream = gemini.models.generateContentStream({

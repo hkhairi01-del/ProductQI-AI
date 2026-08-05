@@ -73,3 +73,27 @@ export const oauthLimiter = rateLimit({
   skipSuccessfulRequests: true,
   message: { error: "Too many OAuth attempts — try again in 15 minutes." },
 });
+
+/**
+ * Conversations limiter: 60 requests per minute per IP.
+ * Prevents conversation/message spam that could bloat the database.
+ */
+export const conversationsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many requests — slow down and try again shortly." },
+});
+
+/**
+ * Subscription limiter: 20 requests per minute per IP.
+ * Protects payment-related endpoints from abuse.
+ */
+export const subscriptionLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many subscription requests — try again shortly." },
+});

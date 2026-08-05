@@ -11,6 +11,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const fsp = require('fs/promises');
 const path = require('path');
 
 const STATIC_ROOT = path.resolve(__dirname, '..', 'static-build');
@@ -45,24 +46,29 @@ function getAppName() {
   }
 }
 
-function serveManifest(platform, res) {
+async function serveManifest(platform, res) {
   const manifestPath = path.join(STATIC_ROOT, platform, 'manifest.json');
 
-  if (!fs.existsSync(manifestPath)) {
+  try {
+    await fsp.access(manifestPath);
+  } catch {
     res.writeHead(404, { 'content-type': 'application/json' });
-    res.end(
-      JSON.stringify({ error: `Manifest not found for platform: ${platform}` }),
-    );
+    res.end(JSON.stringify({ error: `Manifest not found for platform: ${platform}` }));
     return;
   }
 
-  const manifest = fs.readFileSync(manifestPath, 'utf-8');
-  res.writeHead(200, {
-    'content-type': 'application/json',
-    'expo-protocol-version': '1',
-    'expo-sfv-version': '0',
-  });
-  res.end(manifest);
+  try {
+    const manifest = await fsp.readFile(manifestPath, 'utf-8');
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'expo-protocol-version': '1',
+      'expo-sfv-version': '0',
+    });
+    res.end(manifest);
+  } catch {
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Failed to read manifest' }));
+  }
 }
 
 function serveLandingPage(req, res, landingPageTemplate, appName) {
@@ -81,52 +87,75 @@ function serveLandingPage(req, res, landingPageTemplate, appName) {
   res.end(html);
 }
 
-function serveStaticFile(urlPath, res) {
+async function serveStaticFile(urlPath, res) {
+  // Normalize and guard against path traversal
   const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const filePath = path.join(STATIC_ROOT, safePath);
 
-  if (!filePath.startsWith(STATIC_ROOT)) {
+  // Ensure the resolved path is still inside STATIC_ROOT
+  if (!filePath.startsWith(STATIC_ROOT + path.sep) && filePath !== STATIC_ROOT) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
   }
 
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  try {
+    const stat = await fsp.stat(filePath);
+    if (stat.isDirectory()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+  } catch {
     res.writeHead(404);
     res.end('Not Found');
     return;
   }
 
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const content = fs.readFileSync(filePath);
-  res.writeHead(200, { 'content-type': contentType });
-  res.end(content);
+  try {
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const content = await fsp.readFile(filePath);
+    res.writeHead(200, { 'content-type': contentType });
+    res.end(content);
+  } catch {
+    res.writeHead(500);
+    res.end('Internal Server Error');
+  }
 }
 
+// Read template synchronously at startup (once) — acceptable for a startup-time read
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
 const appName = getAppName();
 
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url || '/', `http://${req.headers.host}`);
-  let pathname = url.pathname;
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url || '/', `http://${req.headers.host}`);
+    let pathname = url.pathname;
 
-  if (basePath && pathname.startsWith(basePath)) {
-    pathname = pathname.slice(basePath.length) || '/';
-  }
-
-  if (pathname === '/' || pathname === '/manifest') {
-    const platform = req.headers['expo-platform'];
-    if (platform === 'ios' || platform === 'android') {
-      return serveManifest(platform, res);
+    if (basePath && pathname.startsWith(basePath)) {
+      pathname = pathname.slice(basePath.length) || '/';
     }
 
-    if (pathname === '/') {
-      return serveLandingPage(req, res, landingPageTemplate, appName);
+    if (pathname === '/' || pathname === '/manifest') {
+      const platform = req.headers['expo-platform'];
+      if (platform === 'ios' || platform === 'android') {
+        return await serveManifest(platform, res);
+      }
+
+      if (pathname === '/') {
+        return serveLandingPage(req, res, landingPageTemplate, appName);
+      }
+    }
+
+    await serveStaticFile(pathname, res);
+  } catch (err) {
+    console.error('[serve] Unhandled error:', err);
+    if (!res.headersSent) {
+      res.writeHead(500);
+      res.end('Internal Server Error');
     }
   }
-
-  serveStaticFile(pathname, res);
 });
 
 const port = parseInt(process.env.PORT || '3000', 10);

@@ -40,15 +40,16 @@ const APP_URL =
 
 // ─── Core send helper ─────────────────────────────────────────────────────────
 
-async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+/** Returns true if the email was accepted for delivery, false otherwise. */
+async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
-    logger.warn(
+    logger.error(
       { to, subject },
-      "RESEND_API_KEY not set — skipping email delivery",
+      "RESEND_API_KEY not set — email NOT delivered",
     );
-    return;
+    return false;
   }
 
   try {
@@ -59,20 +60,23 @@ async function sendEmail(to: string, subject: string, html: string): Promise<voi
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ from: FROM_EMAIL, to: [to], subject, html }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      logger.warn(
+      logger.error(
         { to, subject, status: res.status, body: text },
         "Resend delivery failed",
       );
-      return;
+      return false;
     }
 
     logger.info({ to, subject }, "Email sent via Resend");
+    return true;
   } catch (err) {
-    logger.warn({ err, to, subject }, "Email send failed — network error");
+    logger.error({ err, to, subject }, "Email send failed — network error");
+    return false;
   }
 }
 
@@ -81,30 +85,30 @@ async function sendEmail(to: string, subject: string, html: string): Promise<voi
 export async function sendVerificationEmail(
   to: string,
   emailToken: string,
-): Promise<void> {
+): Promise<boolean> {
   const link = `${APP_URL}/verify-email?token=${emailToken}`;
   if (isDev) {
     logger.info({ to, link, token: emailToken }, "📧 [DEV] Email verification link");
   }
-  await sendEmail(to, "Verify your ProductIntel AI email", verificationTemplate(link));
+  return sendEmail(to, "Verify your ProductIntel AI email", verificationTemplate(link));
 }
 
 export async function sendPasswordResetEmail(
   to: string,
   resetToken: string,
-): Promise<void> {
+): Promise<boolean> {
   const link = `${APP_URL}/reset-password?token=${resetToken}`;
   if (isDev) {
     logger.info({ to, link, token: resetToken }, "📧 [DEV] Password reset link");
   }
-  await sendEmail(to, "Reset your ProductIntel AI password", passwordResetTemplate(link));
+  return sendEmail(to, "Reset your ProductIntel AI password", passwordResetTemplate(link));
 }
 
 export async function sendWelcomeEmail(
   to: string,
   name?: string | null,
-): Promise<void> {
-  await sendEmail(to, "Welcome to ProductIntel AI 🎉", welcomeTemplate(name));
+): Promise<boolean> {
+  return sendEmail(to, "Welcome to ProductIntel AI 🎉", welcomeTemplate(name));
 }
 
 // ─── HTML Templates ───────────────────────────────────────────────────────────

@@ -3,9 +3,12 @@ import { Router } from "express";
 import { db, conversations, messages } from "@workspace/db";
 import { requireAuth, type RequestWithUser } from "../lib/auth";
 import { logger } from "../lib/logger";
+import { conversationsLimiter } from "../middlewares/rateLimiter";
 
 const router = Router();
 
+// Apply rate limiting before auth so abusers hit the limit early
+router.use(conversationsLimiter);
 // All conversation routes require authentication
 router.use(requireAuth);
 

@@ -12,6 +12,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useColors } from '@/hooks/useColors';
 import { useAIChat } from '@/hooks/useAIChat';
@@ -19,15 +20,6 @@ import { useApp } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { UsageMeter } from '@/components/UsageMeter';
 import type { ChatMessage } from '@/types';
-
-const QUICK_PROMPTS = [
-  'Find winning products under $20',
-  'Best TikTok products right now',
-  'Analyze home decor niche',
-  'Low competition, high margin products',
-  'Predict next viral product trend',
-  'Best suppliers for beauty products',
-];
 
 function MessageBubble({ message, colors }: { message: ChatMessage; colors: ReturnType<typeof useColors> }) {
   const isUser = message.role === 'user';
@@ -71,11 +63,21 @@ function MessageBubble({ message, colors }: { message: ChatMessage; colors: Retu
 export default function AIScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const { messages, isStreaming, error, sendMessage, clearMessages } = useAIChat();
   const { pendingAIQuery, setPendingAIQuery } = useApp();
   const { isPro, isAtLimit, usage, refresh: refreshSubscription } = useSubscription();
   const [input, setInput] = useState('');
   const listRef = useRef<FlatList>(null);
+
+  const QUICK_PROMPTS = [
+    t('ai.quick_find_products'),
+    t('ai.quick_tiktok'),
+    t('ai.quick_analyze_niche'),
+    t('ai.quick_low_competition'),
+    t('ai.quick_viral_trend'),
+    t('ai.quick_beauty_suppliers'),
+  ];
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -138,11 +140,11 @@ export default function AIScreen() {
             <Feather name="cpu" size={16} color={colors.primary} />
           </View>
           <View>
-            <Text style={[styles.headerTitle, { color: colors.foreground }]}>ProductIntel AI</Text>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>{t('ai.title')}</Text>
             <View style={styles.headerStatus}>
               <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
               <Text style={[styles.statusText, { color: colors.mutedForeground }]}>
-                {isStreaming ? 'Analyzing...' : 'Ready'}
+                {isStreaming ? t('ai.status_analyzing') : t('ai.status_ready')}
               </Text>
             </View>
           </View>
@@ -171,10 +173,10 @@ export default function AIScreen() {
             <Feather name="cpu" size={32} color={colors.primary} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-            AI Product Intelligence
+            {t('ai.empty_title')}
           </Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Ask me anything about winning products, market trends, competitors, or suppliers.
+            {t('ai.empty_description')}
           </Text>
 
           {/* Quick Prompts */}
@@ -209,7 +211,7 @@ export default function AIScreen() {
         <View style={[styles.limitBanner, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}30` }]}>
           <Feather name="alert-circle" size={14} color={colors.warning} />
           <Text style={[styles.limitText, { color: colors.warning, flex: 1 }]}>
-            Daily limit reached. Resets at midnight UTC.
+            {t('ai.limit_reached')}
           </Text>
         </View>
       )}
@@ -278,7 +280,7 @@ export default function AIScreen() {
               style={[styles.textInput, { color: colors.foreground }]}
               value={input}
               onChangeText={setInput}
-              placeholder="Ask about products, trends, competitors..."
+              placeholder={t('ai.input_placeholder')}
               placeholderTextColor={colors.mutedForeground}
               multiline
               maxLength={1000}

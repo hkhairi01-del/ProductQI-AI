@@ -11,6 +11,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAds } from '@/hooks/useAds';
 import { AdCard } from '@/components/AdCard';
@@ -32,6 +33,7 @@ export default function AdsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { features, isPro } = useSubscription();
   const [platform, setPlatform] = useState<Platform_Filter>('all');
 
@@ -43,14 +45,14 @@ export default function AdsScreen() {
   const renderHeader = () => (
     <View style={[styles.header, { paddingTop: topInset + 8 }]}>
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Ads Intelligence</Text>
+        <Text style={[styles.title, { color: colors.foreground }]}>{t('ads.title')}</Text>
         <View style={[styles.liveBadge, { backgroundColor: `${colors.hot}22` }]}>
           <View style={[styles.liveDot, { backgroundColor: colors.hot }]} />
-          <Text style={[styles.liveText, { color: colors.hot }]}>LIVE</Text>
+          <Text style={[styles.liveText, { color: colors.hot }]}>{t('ads.live_badge')}</Text>
         </View>
       </View>
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-        Tracking {ads.length > 0 ? `${ads.length}+` : 'thousands of'} active ads across platforms
+        {t('ads.tracking_stats', { count: ads.length > 0 ? `${ads.length}` : '1000' })}
       </Text>
 
       {/* AI data disclaimer */}
@@ -102,25 +104,25 @@ export default function AdsScreen() {
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
               {ads.filter((a: Ad) => a.isStillRunning).length}
             </Text>
-            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Running</Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>{t('ads.running')}</Text>
           </View>
           <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
               {ads.filter((a: Ad) => a.adType === 'video').length}
             </Text>
-            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Videos</Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>{t('ads.videos')}</Text>
           </View>
           <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
               ${(ads.reduce((s: number, a: Ad) => s + (a.estimatedSpend ?? 0), 0) / 1000).toFixed(0)}K
             </Text>
-            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Est. Spend</Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>{t('ads.est_spend')}</Text>
           </View>
           <View style={[styles.adStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.adStatValue, { color: colors.foreground }]}>
               {Math.round(ads.reduce((s: number, a: Ad) => s + (a.runningDays ?? 0), 0) / Math.max(ads.length, 1))}d
             </Text>
-            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>Avg Duration</Text>
+            <Text style={[styles.adStatLabel, { color: colors.mutedForeground }]}>{t('ads.avg_duration')}</Text>
           </View>
         </View>
       )}
@@ -141,9 +143,9 @@ export default function AdsScreen() {
       return (
         <View style={styles.empty}>
           <Feather name="wifi-off" size={40} color={colors.destructive} />
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Failed to load ads</Text>
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('ads.error_title')}</Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Check your connection and pull down to retry
+            {t('errors.network')}
           </Text>
         </View>
       );
@@ -151,9 +153,9 @@ export default function AdsScreen() {
     return (
       <View style={styles.empty}>
         <Feather name="play-circle" size={40} color={colors.mutedForeground} />
-        <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No ads found</Text>
+        <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('ads.no_ads_title')}</Text>
         <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-          Try a different platform or pull to refresh
+          {t('common.retry')}
         </Text>
       </View>
     );
@@ -165,23 +167,22 @@ export default function AdsScreen() {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.gateHeader, { paddingTop: topInset + 8 }]}>
           <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.foreground }]}>Ads Intelligence</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>{t('ads.title')}</Text>
           </View>
           <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            Track viral ads across Facebook, TikTok, and Instagram
+            {t('ads.tracking_stats', { count: '1000' })}
           </Text>
         </View>
         <View style={[styles.proGate, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.gateIcon, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}28` }]}>
             <Feather name="lock" size={28} color={colors.warning} />
           </View>
-          <Text style={[styles.gateTitle, { color: colors.foreground }]}>Pro Feature</Text>
+          <Text style={[styles.gateTitle, { color: colors.foreground }]}>{t('ads.pro_title')}</Text>
           <Text style={[styles.gateDesc, { color: colors.mutedForeground }]}>
-            Ads Intelligence is available on the Pro plan.{'\n'}
-            Discover which ads are spending the most and which products are going viral.
+            {t('paywall.unlock_feature')}
           </Text>
           <View style={styles.gateFeatures}>
-            {['Track viral ads across all platforms', 'See estimated ad spend', 'Find winning ad creatives', 'Spy on competitor campaigns'].map((f) => (
+            {[t('ads.pro_track_viral'), t('ads.pro_see_spend'), t('ads.pro_find_creatives'), t('ads.pro_spy_campaigns')].map((f) => (
               <View key={f} style={styles.gateFeatureRow}>
                 <Feather name="check" size={13} color={colors.primary} />
                 <Text style={[styles.gateFeatureText, { color: colors.foreground }]}>{f}</Text>
@@ -195,7 +196,7 @@ export default function AdsScreen() {
           >
             <Feather name="zap" size={16} color={colors.primaryForeground} />
             <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>
-              Upgrade to Pro — $29/mo
+              {t('ads.pro_upgrade_btn')}
             </Text>
           </TouchableOpacity>
         </View>

@@ -11,4 +11,5 @@
 - [Helmet security headers](helmet-config.md) — helmet added to app.ts with custom CSP; crossOriginEmbedderPolicy disabled to allow SSE streams; applied before all route handlers.
 - [Session cleanup](session-cleanup.md) — cleanupExpiredTokens() runs on server startup and every 6 hours; deletes expired sessions, emailVerifications, passwordResets from DB.
 - [useAIChat persistence](useaichat-persistence.md) — useAIChat hook saves completed chat exchanges to /api/conversations/:id/messages; creates a new conversation on first message; useConversations hook also exported for listing history.
+- [Production audit Aug 2026](production-audit-2026-08.md) — account deletion, hardened admin secret, honest email failures, AI input validation done; payments/i18n/RTL still open.
 - [Search prompt sanitization](search-sanitization.md) — sanitizePromptInput() strips backtick/quote/backslash and caps length; server-side length check (300 chars) rejects overlong queries with 400.

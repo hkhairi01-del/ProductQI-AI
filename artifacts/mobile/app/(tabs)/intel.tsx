@@ -11,6 +11,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useCompetitors } from '@/hooks/useAds';
 import { useDashboardStats } from '@/hooks/useProducts';
@@ -28,6 +29,7 @@ export default function IntelScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const { features } = useSubscription();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeTab, setActiveTab] = useState<'competitors' | 'market'>('competitors');
@@ -59,9 +61,9 @@ export default function IntelScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Intel</Text>
+        <Text style={[styles.title, { color: colors.foreground }]}>{t('intel.title')}</Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          Competitor tracking & market analysis
+          {t('intel.subtitle')}
         </Text>
       </View>
 
@@ -83,7 +85,7 @@ export default function IntelScreen() {
               { color: activeTab === 'competitors' ? colors.primary : colors.mutedForeground },
             ]}
           >
-            Competitors
+            {t('intel.tab_competitors')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -102,7 +104,7 @@ export default function IntelScreen() {
               { color: activeTab === 'market' ? colors.primary : colors.mutedForeground },
             ]}
           >
-            Market
+            {t('intel.tab_market')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -114,26 +116,26 @@ export default function IntelScreen() {
             <View style={styles.compSummaryRow}>
               <View style={[styles.compStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.compStatVal, { color: colors.foreground }]}>{competitors.length}</Text>
-                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>Tracked</Text>
+                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>{t('intel.tracked')}</Text>
               </View>
               <View style={[styles.compStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.compStatVal, { color: colors.foreground }]}>
                   ${(competitors.reduce((s: number, c: Competitor) => s + c.monthlyRevenueEst, 0) / 1_000_000).toFixed(1)}M
                 </Text>
-                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>Combined Rev</Text>
+                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>{t('intel.combined_rev')}</Text>
               </View>
               <View style={[styles.compStat, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.compStatVal, { color: colors.success }]}>
                   +{(competitors.reduce((s: number, c: Competitor) => s + c.trafficGrowth30d, 0) / Math.max(competitors.length, 1)).toFixed(1)}%
                 </Text>
-                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>Avg Growth</Text>
+                <Text style={[styles.compStatLabel, { color: colors.mutedForeground }]}>{t('intel.avg_growth')}</Text>
               </View>
             </View>
           )}
 
           <SectionHeader
-            title="Store Intelligence"
-            subtitle="Top performing Shopify stores"
+            title={t('intel.store_intelligence')}
+            subtitle={t('intel.store_intelligence_desc')}
             icon="globe"
           />
 
@@ -150,10 +152,9 @@ export default function IntelScreen() {
                 <View style={[styles.gateIcon, { backgroundColor: `${colors.warning}18`, borderColor: `${colors.warning}28` }]}>
                   <Feather name="lock" size={26} color={colors.warning} />
                 </View>
-                <Text style={[styles.gateTitle, { color: colors.foreground }]}>Pro Feature</Text>
+                <Text style={[styles.gateTitle, { color: colors.foreground }]}>{t('intel.pro_title')}</Text>
                 <Text style={[styles.gateDesc, { color: colors.mutedForeground }]}>
-                  Competitor analysis is available on the Pro plan.
-                  Spy on top Shopify stores, see their revenue, traffic, and ad spend.
+                  {t('intel.pro_description')}
                 </Text>
                 <TouchableOpacity
                   style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
@@ -161,7 +162,7 @@ export default function IntelScreen() {
                   activeOpacity={0.85}
                 >
                   <Feather name="zap" size={14} color={colors.primaryForeground} />
-                  <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>Upgrade to Pro</Text>
+                  <Text style={[styles.upgradeBtnText, { color: colors.primaryForeground }]}>{t('intel.pro_upgrade_btn')}</Text>
                 </TouchableOpacity>
               </View>
             ) : compLoading ? (
@@ -170,14 +171,14 @@ export default function IntelScreen() {
               <View style={styles.empty}>
                 <Feather name="wifi-off" size={36} color={colors.destructive} />
                 <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                  Failed to load competitor data. Pull down to retry.
+                  {t('intel.error_title')}
                 </Text>
               </View>
             ) : competitors.length === 0 ? (
               <View style={styles.empty}>
                 <Feather name="globe" size={36} color={colors.mutedForeground} />
                 <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                  No competitors found
+                  {t('intel.no_competitors_title')}
                 </Text>
               </View>
             ) : (
@@ -199,13 +200,13 @@ export default function IntelScreen() {
             <View style={styles.empty}>
               <Feather name="wifi-off" size={36} color={colors.destructive} />
               <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                Failed to load market data. Pull down to retry.
+                {t('intel.error_title')}
               </Text>
             </View>
           )}
           {stats && (
             <>
-              <SectionHeader title="Market Overview" icon="trending-up" />
+              <SectionHeader title={t('intel.market_overview')} icon="trending-up" />
               <View style={styles.disclaimerWrap}>
                 <AIDisclaimerNote variant="banner" />
               </View>
@@ -215,7 +216,7 @@ export default function IntelScreen() {
                     {typeof stats.avgProfitMargin === 'number' ? `${stats.avgProfitMargin}%` : '—'}
                   </Text>
                   <Text style={[styles.marketCardLabel, { color: colors.mutedForeground }]}>
-                    Avg Profit Margin
+                    {t('intel.avg_profit_margin_label')}
                   </Text>
                 </View>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -223,7 +224,7 @@ export default function IntelScreen() {
                     {typeof stats.activeStores === 'number' ? `${(stats.activeStores as number / 1000).toFixed(0)}K` : '—'}
                   </Text>
                   <Text style={[styles.marketCardLabel, { color: colors.mutedForeground }]}>
-                    Active Stores
+                    {t('intel.active_stores')}
                   </Text>
                 </View>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -231,7 +232,7 @@ export default function IntelScreen() {
                     +{typeof stats.marketGrowthPct === 'number' ? `${stats.marketGrowthPct}%` : '—'}
                   </Text>
                   <Text style={[styles.marketCardLabel, { color: colors.mutedForeground }]}>
-                    Market Growth
+                    {t('intel.market_growth')}
                   </Text>
                 </View>
                 <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -239,7 +240,7 @@ export default function IntelScreen() {
                     {typeof stats.totalAdsTracked === 'number' ? `${(stats.totalAdsTracked as number / 1000).toFixed(0)}K` : '—'}
                   </Text>
                   <Text style={[styles.marketCardLabel, { color: colors.mutedForeground }]}>
-                    Ads Tracked
+                    {t('intel.ads_tracked')}
                   </Text>
                 </View>
               </View>
@@ -249,7 +250,7 @@ export default function IntelScreen() {
           {/* Hot Categories */}
           {stats?.hotCategories && (
             <View style={styles.hotSection}>
-              <SectionHeader title="Hot Categories" icon="zap" iconColor={colors.hot} />
+              <SectionHeader title={t('intel.hot_categories')} icon="zap" iconColor={colors.hot} />
               {(stats.hotCategories as string[]).map((cat: string, i: number) => (
                 <View
                   key={cat}
@@ -270,7 +271,7 @@ export default function IntelScreen() {
           {/* Market Insights */}
           {insights.length > 0 && (
             <View style={styles.insightsSection}>
-              <SectionHeader title="AI Insights" icon="cpu" />
+              <SectionHeader title={t('intel.ai_insights')} icon="cpu" />
               {insights.map((ins, i) => (
                 <View
                   key={i}

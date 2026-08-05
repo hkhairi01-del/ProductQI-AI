@@ -1,13 +1,16 @@
 import { and, eq } from "drizzle-orm";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { db, subscriptions, usageLogs } from "@workspace/db";
 import { requireAuth, type RequestWithUser } from "../lib/auth";
+import { subscriptionLimiter } from "../middlewares/rateLimiter";
 import { logger } from "../lib/logger";
 import { FREE_DAILY_LIMIT, PRO_PRICE_USD } from "../middlewares/planGuard";
 
 const router = Router();
 
-// All subscription routes require authentication
+// All subscription routes are rate-limited and require authentication
+router.use(subscriptionLimiter);
 router.use(requireAuth);
 
 async function getOrCreateSubscription(userId: number) {
@@ -158,7 +161,15 @@ router.post("/cancel", async (req, res) => {
 // Requires the ADMIN_SECRET env var to be set and matched via X-Admin-Secret header.
 router.post("/activate-pro", async (req, res) => {
   const adminSecret = process.env.ADMIN_SECRET;
-  if (!adminSecret || req.headers["x-admin-secret"] !== adminSecret) {
+  const providedSecret = req.headers["x-admin-secret"];
+  // Hash both sides to a fixed length before comparing — avoids leaking the
+  // secret's length via the comparison and keeps timingSafeEqual valid.
+  const hash = (s: string) => createHash("sha256").update(s).digest();
+  if (
+    !adminSecret ||
+    typeof providedSecret !== "string" ||
+    !timingSafeEqual(hash(providedSecret), hash(adminSecret))
+  ) {
     res.status(404).json({ error: "Not found" });
     return;
   }

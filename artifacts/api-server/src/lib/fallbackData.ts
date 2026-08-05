@@ -2,9 +2,13 @@
  * Static fallback data served when Gemini is rate-limited.
  * Ensures the mobile dashboard and discover screens always have content
  * rather than showing error states on the free API tier.
+ *
+ * Every fallback payload carries `isSampleData: true` so clients (and API
+ * consumers) can distinguish sample content from live AI-generated results.
  */
 
 export const FALLBACK_DASHBOARD_STATS = {
+  isSampleData: true,
   stats: {
     productsTracked: 2847420,
     trendingToday: 1842,
@@ -52,6 +56,7 @@ export const FALLBACK_DASHBOARD_STATS = {
 };
 
 export const FALLBACK_TRENDING_PRODUCTS = {
+  isSampleData: true,
   products: [
     {
       id: "led-strip-lights-pro",
@@ -245,6 +250,7 @@ export const FALLBACK_TRENDING_PRODUCTS = {
 export const FALLBACK_SEARCH_PRODUCTS = FALLBACK_TRENDING_PRODUCTS;
 
 export const FALLBACK_ADS = {
+  isSampleData: true,
   ads: [
     {
       id: "fb-led-strips-2026",
@@ -334,6 +340,7 @@ export const FALLBACK_ADS = {
 };
 
 export const FALLBACK_COMPETITORS = {
+  isSampleData: true,
   competitors: [
     {
       id: "glow-haven",

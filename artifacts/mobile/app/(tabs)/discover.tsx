@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useProductSearch } from '@/hooks/useProducts';
 import { SearchBar } from '@/components/SearchBar';
@@ -33,6 +34,7 @@ const DEFAULT_FILTERS: ProductFilters = {
 export default function DiscoverScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('trending dropshipping products');
   const [filterVisible, setFilterVisible] = useState(false);
@@ -68,7 +70,7 @@ export default function DiscoverScreen() {
       {/* Sticky Header */}
       <View style={[styles.stickyHeader, { paddingTop: topInset + 8, backgroundColor: colors.background }]}>
         <View style={styles.headerTop}>
-          <Text style={[styles.screenTitle, { color: colors.foreground }]}>Discover</Text>
+          <Text style={[styles.screenTitle, { color: colors.foreground }]}>{t('discover.title')}</Text>
           {hasActiveFilters && (
             <View style={[styles.filterActiveDot, { backgroundColor: colors.primary }]} />
           )}
@@ -77,7 +79,7 @@ export default function DiscoverScreen() {
           value={query}
           onChangeText={setQuery}
           onSubmit={handleSearch}
-          placeholder="Search products, niches, keywords..."
+          placeholder={t('discover.search_placeholder')}
           onFilterPress={() => setFilterVisible(true)}
           filterActive={hasActiveFilters}
         />
@@ -92,7 +94,7 @@ export default function DiscoverScreen() {
       {/* Results header */}
       <View style={styles.resultsHeader}>
         <SectionHeader
-          title={submittedQuery === 'trending dropshipping products' ? 'All Products' : `Results for "${submittedQuery}"`}
+          title={submittedQuery === 'trending dropshipping products' ? t('discover.all_products') : t('discover.results_for', { query: submittedQuery })}
           badge={products.length > 0 ? products.length : undefined}
         />
       </View>
@@ -111,9 +113,9 @@ export default function DiscoverScreen() {
       return (
         <View style={styles.emptyState}>
           <Feather name="wifi-off" size={40} color={colors.destructive} />
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Failed to load products</Text>
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('discover.error_title')}</Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Check your connection and pull down to retry
+            {t('discover.error_description')}
           </Text>
         </View>
       );
@@ -121,9 +123,9 @@ export default function DiscoverScreen() {
     return (
       <View style={styles.emptyState}>
         <Feather name="search" size={40} color={colors.mutedForeground} />
-        <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No products found</Text>
+        <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('discover.no_results_title')}</Text>
         <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-          Try a different search term or adjust your filters
+          {t('discover.no_results_description')}
         </Text>
       </View>
     );

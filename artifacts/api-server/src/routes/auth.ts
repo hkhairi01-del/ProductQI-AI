@@ -19,7 +19,9 @@ const APPLE_JWKS_TTL_MS = 60 * 60 * 1000; // refresh at most once per hour
 async function getApplePublicKey(kid: string): Promise<ReturnType<typeof createPublicKey> | null> {
   const now = Date.now();
   if (_appleJwksKeys.length === 0 || now - _appleJwksFetchedAt > APPLE_JWKS_TTL_MS) {
-    const res = await fetch("https://appleid.apple.com/auth/keys");
+    const res = await fetch("https://appleid.apple.com/auth/keys", {
+      signal: AbortSignal.timeout(8_000), // 8-second timeout — prevents indefinite hang
+    });
     if (!res.ok) throw new Error("Failed to fetch Apple JWKS");
     const { keys } = await res.json() as { keys: Record<string, unknown>[] };
     _appleJwksKeys = keys;
@@ -82,7 +84,7 @@ router.post("/signup", signupLimiter, async (req, res) => {
       expiresAt: new Date(Date.now() + VERIFY_MS),
     });
 
-    await sendVerificationEmail(emailLower, verificationToken);
+    const verificationSent = await sendVerificationEmail(emailLower, verificationToken);
     // Fire-and-forget — welcome email failure must not block signup
     sendWelcomeEmail(emailLower, name?.trim() || null).catch((err) =>
       logger.warn({ err }, "Welcome email failed"),
@@ -93,6 +95,9 @@ router.post("/signup", signupLimiter, async (req, res) => {
     res.status(201).json({
       user: omitPasswordHash(user),
       token: sessionToken,
+      // Surface delivery failures so the client can prompt a resend instead
+      // of the user silently waiting for an email that never arrives.
+      verificationEmailSent: verificationSent,
       ...(isDev ? { verificationToken } : {}),
     });
   } catch (err) {
@@ -208,7 +213,11 @@ router.post("/resend-verification", requireAuth, async (req, res) => {
 
     const t = token();
     await db.insert(emailVerifications).values({ userId: user.id, token: t, expiresAt: new Date(Date.now() + VERIFY_MS) });
-    await sendVerificationEmail(user.email, t);
+    const sent = await sendVerificationEmail(user.email, t);
+    if (!sent) {
+      res.status(502).json({ error: "Could not send verification email. Please try again later." });
+      return;
+    }
 
     res.json({ success: true, ...(isDev ? { verificationToken: t } : {}) });
   } catch (err) {
@@ -322,6 +331,44 @@ router.post("/change-password", requireAuth, async (req, res) => {
   } catch (err) {
     logger.error({ err }, "Change password error");
     res.status(500).json({ error: "Password change failed" });
+  }
+});
+
+// ─── Delete Account ───────────────────────────────────────────────────────────
+// Permanently deletes the user and all associated data (sessions, subscriptions,
+// usage logs, conversations, messages) via DB-level cascades.
+// Required for App Store / Play Store compliance.
+router.delete("/account", requireAuth, async (req, res) => {
+  try {
+    const { user } = req as RequestWithUser;
+    const { password } = req.body as { password?: string };
+
+    const [fullUser] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
+    if (!fullUser) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+
+    // Local accounts must confirm with their password; OAuth accounts have no
+    // password, so possession of a valid session token is the confirmation.
+    if (fullUser.provider === "local" && fullUser.passwordHash) {
+      if (!password) {
+        res.status(400).json({ error: "Password confirmation is required" });
+        return;
+      }
+      const valid = await bcrypt.compare(password, fullUser.passwordHash);
+      if (!valid) {
+        res.status(401).json({ error: "Password is incorrect" });
+        return;
+      }
+    }
+
+    await db.delete(users).where(eq(users.id, user.id));
+    logger.info({ userId: user.id }, "Account deleted by user request");
+    res.json({ success: true });
+  } catch (err) {
+    logger.error({ err }, "Delete account error");
+    res.status(500).json({ error: "Account deletion failed" });
   }
 });
 
