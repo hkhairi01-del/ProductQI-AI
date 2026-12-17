@@ -1,20 +1,35 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { db, subscriptions, usageLogs } from "@workspace/db";
 import { requireAuth, type RequestWithUser } from "../lib/auth";
 import { subscriptionLimiter } from "../middlewares/rateLimiter";
 import { logger } from "../lib/logger";
-import { FREE_DAILY_LIMIT, PRO_PRICE_USD } from "../middlewares/planGuard";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getAppBaseUrl } from "../lib/env";
+import {
+  FREE_DAILY_LIMIT,
+  PRO_PRICE_USD,
+  isProSubscription,
+} from "../middlewares/planGuard";
+import {
+  getStripeClient,
+  getStripePriceIdPro,
+  isStripeConfigured,
+  stripeNotConfiguredBody,
+} from "../stripeClient";
+import { applyStripeSubscription } from "../lib/subscriptionSync";
 
 const router = Router();
 
-/** Minimal HTML page shown in the browser after Stripe Checkout. */
+/**
+ * Minimal HTML page shown in the browser after Stripe Checkout.
+ * Deliberately does NOT claim Pro is active: the plan flips only when the
+ * signed webhook (or a sync) confirms the subscription with Stripe.
+ */
 function checkoutResultPage(success: boolean): string {
-  const title = success ? "Payment complete" : "Checkout canceled";
+  const title = success ? "Checkout complete" : "Checkout canceled";
   const body = success
-    ? "Your ProductIntel Pro subscription is active. You can close this tab and return to the app."
+    ? "Thanks — Stripe has received your checkout. Your Pro status updates once Stripe confirms the subscription, which usually takes a few seconds. Close this tab, return to the app, and refresh your subscription status."
     : "No charge was made. You can close this tab and return to the app.";
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f0f0f;color:#eee;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center}main{max-width:420px;padding:32px}h1{font-size:22px;color:${success ? "#4ade80" : "#f87171"}}p{color:#aaa;line-height:1.5}</style>
@@ -33,6 +48,32 @@ router.get("/checkout/cancel", (_req, res) => {
 router.use(subscriptionLimiter);
 router.use(requireAuth);
 
+/**
+ * Billing gate: when STRIPE_SECRET_KEY is absent, checkout/portal/cancel/
+ * me/plans/sync return a graceful structured 503 instead of throwing.
+ * (activate-pro is exempt — it is a manual admin grant, not Stripe billing.)
+ */
+function requireStripe(res: Response): boolean {
+  if (!isStripeConfigured()) {
+    res.status(503).json(stripeNotConfiguredBody());
+    return false;
+  }
+  return true;
+}
+
+/** APP_URL-derived base for Stripe redirect URLs; 503 when unconfigured. */
+function requireAppBaseUrl(res: Response): string | null {
+  const baseUrl = getAppBaseUrl();
+  if (!baseUrl) {
+    res.status(503).json({
+      error: "Billing is not configured yet. Please try again later.",
+      code: "app_url_not_configured",
+    });
+    return null;
+  }
+  return baseUrl;
+}
+
 async function getOrCreateSubscription(userId: number) {
   const [existing] = await db
     .select()
@@ -47,92 +88,34 @@ async function getOrCreateSubscription(userId: number) {
   return created;
 }
 
-type StripeSubRow = {
-  id: string;
-  status: string;
-  cancel_at_period_end: boolean | null;
-  current_period_start: string | null;
-  current_period_end: string | null;
-  trial_end: string | null;
-  price_id: string | null;
-};
-
 /**
- * Sync the user's local plan from the Stripe data mirrored into the
- * `stripe` schema by webhooks. Returns the fresh local subscription row.
- * No-ops (returns current row) when the user has no Stripe customer yet.
+ * Lazy self-healing sync: ask Stripe for the customer's latest subscription
+ * and apply it locally. The webhook is the source of truth; this covers a
+ * missed/delayed webhook when the client returns from checkout. Failures are
+ * non-fatal — the current local row is returned.
  */
 async function syncPlanFromStripe(userId: number) {
   const sub = await getOrCreateSubscription(userId);
-  if (!sub.stripeCustomerId) return sub;
-
-  const result = await db.execute(sql`
-    SELECT s.id, s.status, s.cancel_at_period_end,
-           to_timestamp(s.current_period_start::bigint) AS current_period_start,
-           to_timestamp(s.current_period_end::bigint) AS current_period_end,
-           to_timestamp(NULLIF(s.trial_end::text, 'null')::bigint) AS trial_end,
-           (SELECT e.item -> 'price' ->> 'id'
-              FROM jsonb_array_elements(s.items -> 'data') AS e(item)
-             LIMIT 1) AS price_id
-      FROM stripe.subscriptions s
-     WHERE s.customer = ${sub.stripeCustomerId}
-     ORDER BY s.created DESC
-     LIMIT 1
-  `);
-  const row = (result.rows?.[0] ?? null) as StripeSubRow | null;
-
-  const isActive = row != null && (row.status === "active" || row.status === "trialing");
-  const desired = {
-    plan: isActive ? "pro" : "free",
-    status: row
-      ? (["active", "trialing", "past_due", "canceled"].includes(row.status) ? row.status : "canceled")
-      : "active",
-    stripeSubscriptionId: row?.id ?? null,
-    stripePriceId: row?.price_id ?? null,
-    currentPeriodStart: row?.current_period_start ? new Date(row.current_period_start) : null,
-    currentPeriodEnd: row?.current_period_end ? new Date(row.current_period_end) : null,
-    cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
-    trialEndsAt: row?.trial_end ? new Date(row.trial_end) : null,
-  };
-
-  // Free users with no Stripe subscription keep status 'active' on the free plan.
-  if (!row) {
-    if (sub.plan === "free") return sub;
-    desired.plan = "free";
-    desired.status = "active";
+  if (!sub.stripeCustomerId || !isStripeConfigured()) return sub;
+  try {
+    const stripe = getStripeClient();
+    const list = await stripe.subscriptions.list({
+      customer: sub.stripeCustomerId,
+      status: "all",
+      limit: 1,
+    });
+    const latest = list.data[0];
+    if (!latest) return sub;
+    return (await applyStripeSubscription(latest, userId)) ?? sub;
+  } catch (err) {
+    logger.warn({ err, userId }, "Lazy Stripe sync failed — returning local subscription");
+    return sub;
   }
-
-  const changed =
-    sub.plan !== desired.plan ||
-    sub.status !== desired.status ||
-    sub.stripeSubscriptionId !== desired.stripeSubscriptionId ||
-    sub.cancelAtPeriodEnd !== desired.cancelAtPeriodEnd ||
-    (sub.currentPeriodEnd?.getTime() ?? null) !== (desired.currentPeriodEnd?.getTime() ?? null);
-  if (!changed) return sub;
-
-  const [updated] = await db
-    .update(subscriptions)
-    .set({ ...desired, updatedAt: new Date() })
-    .where(eq(subscriptions.userId, userId))
-    .returning();
-  logger.info({ userId, plan: desired.plan, status: desired.status }, "Synced plan from Stripe");
-  return updated ?? sub;
-}
-
-/** Look up the active Pro price IDs from the synced Stripe catalog. */
-async function getProPrices(): Promise<{ id: string; unit_amount: number; currency: string; interval: string }[]> {
-  const result = await db.execute(sql`
-    SELECT pr.id, pr.unit_amount, pr.currency, pr.recurring ->> 'interval' AS interval
-      FROM stripe.prices pr
-      JOIN stripe.products p ON p.id = pr.product
-     WHERE pr.active = true AND p.active = true AND p.metadata ->> 'plan' = 'pro'
-     ORDER BY pr.unit_amount ASC
-  `);
-  return result.rows as { id: string; unit_amount: number; currency: string; interval: string }[];
 }
 
 // ─── GET /api/subscription/me ─────────────────────────────────────────────────
 router.get("/me", async (req, res) => {
+  if (!requireStripe(res)) return;
   try {
     const userId = (req as RequestWithUser).user.id;
     const sub = await syncPlanFromStripe(userId);
@@ -148,7 +131,7 @@ router.get("/me", async (req, res) => {
       .where(and(eq(usageLogs.userId, userId), eq(usageLogs.date, today)))
       .limit(1);
 
-    const isPro = sub.plan === "pro" && sub.status !== "canceled";
+    const isPro = isProSubscription(sub);
 
     res.json({
       subscription: {
@@ -170,7 +153,8 @@ router.get("/me", async (req, res) => {
         adsIntelligence: isPro,
         competitorAnalysis: isPro,
         unlimitedAnalyses: isPro,
-        exportReports: isPro,
+        // Not implemented — never advertise it as included.
+        exportReports: false,
       },
     });
   } catch (err) {
@@ -180,68 +164,95 @@ router.get("/me", async (req, res) => {
 });
 
 // ─── GET /api/subscription/plans ─────────────────────────────────────────────
-// Lists the Pro plan prices from the synced Stripe catalog.
+// The single Pro price configured via STRIPE_PRICE_ID_PRO, read live from
+// Stripe so the amount/currency/interval shown are the ones actually charged.
+let cachedPrice: { id: string; amount: number | null; currency: string; interval: string | null } | null =
+  null;
+let cachedPriceAt = 0;
+
 router.get("/plans", async (_req, res) => {
+  if (!requireStripe(res)) return;
+  const priceId = getStripePriceIdPro();
+  if (!priceId) {
+    res.status(503).json(stripeNotConfiguredBody());
+    return;
+  }
   try {
-    const prices = await getProPrices();
+    if (!cachedPrice || cachedPrice.id !== priceId || Date.now() - cachedPriceAt > 5 * 60_000) {
+      const price = await getStripeClient().prices.retrieve(priceId);
+      cachedPrice = {
+        id: price.id,
+        amount: price.unit_amount,
+        currency: price.currency,
+        interval: price.recurring?.interval ?? null,
+      };
+      cachedPriceAt = Date.now();
+    }
     res.json({
-      plans: prices.map((p) => ({
-        priceId: p.id,
-        amount: p.unit_amount,
-        currency: p.currency,
-        interval: p.interval,
-      })),
+      plans: [
+        {
+          priceId: cachedPrice.id,
+          amount: cachedPrice.amount,
+          currency: cachedPrice.currency,
+          interval: cachedPrice.interval,
+        },
+      ],
       planDetails: {
         name: "ProductIntel Pro",
-        priceUsd: PRO_PRICE_USD,
+        // Derived from the live Stripe price when it is USD, so the amount
+        // advertised can never drift from the amount actually charged.
+        priceUsd:
+          cachedPrice.currency === "usd" && cachedPrice.amount != null
+            ? cachedPrice.amount / 100
+            : PRO_PRICE_USD,
         features: [
           "Unlimited AI analyses per day",
           "Daily AI Picks",
           "Ads Intelligence",
           "Competitor Analysis",
-          "Export reports (CSV, PDF)",
-          "Priority support",
         ],
+        disclaimer: "Intelligence results are AI-generated estimates — not real market data.",
       },
     });
   } catch (err) {
     logger.error({ err }, "List plans error");
-    res.status(500).json({ error: "Could not fetch plans" });
+    res.status(502).json({ error: "Could not fetch plans from billing provider" });
   }
 });
 
 // ─── POST /api/subscription/upgrade ──────────────────────────────────────────
-// Creates a real Stripe Checkout session for the Pro plan.
-// Body: { interval?: 'month' | 'year' } (defaults to month)
+// Creates a real Stripe Checkout session for the Pro plan
+// (STRIPE_PRICE_ID_PRO). Any client-sent interval is ignored: there is one
+// configured Pro price, and it is the one charged.
 router.post("/upgrade", async (req, res) => {
+  if (!requireStripe(res)) return;
+  const priceId = getStripePriceIdPro();
+  if (!priceId) {
+    res.status(503).json(stripeNotConfiguredBody());
+    return;
+  }
+  const baseUrl = requireAppBaseUrl(res);
+  if (!baseUrl) return;
   try {
     const userId = (req as RequestWithUser).user.id;
     const email = (req as RequestWithUser).user.email;
     const sub = await syncPlanFromStripe(userId);
 
-    if (sub.plan === "pro" && (sub.status === "active" || sub.status === "trialing")) {
+    if (isProSubscription(sub)) {
       res.status(400).json({ error: "Already on Pro plan" });
       return;
     }
 
-    const interval = req.body?.interval === "year" ? "year" : "month";
-    const prices = await getProPrices();
-    const price = prices.find((p) => p.interval === interval) ?? prices[0];
-    if (!price) {
-      logger.error("No active Pro price found in Stripe catalog");
-      res.status(503).json({ error: "Billing is not configured yet. Please try again later." });
-      return;
-    }
+    const stripe = getStripeClient();
 
-    const stripe = await getUncachableStripeClient();
-
-    // Create or reuse the Stripe customer
+    // Create or reuse the Stripe customer. The idempotency key makes a
+    // retry after a partial failure reuse the same customer.
     let customerId = sub.stripeCustomerId;
     if (!customerId) {
-      const customer = await stripe.customers.create({
-        email,
-        metadata: { userId: String(userId) },
-      });
+      const customer = await stripe.customers.create(
+        { email, metadata: { userId: String(userId) } },
+        { idempotencyKey: `productintel-customer-user-${userId}` },
+      );
       customerId = customer.id;
       await db
         .update(subscriptions)
@@ -249,14 +260,15 @@ router.post("/upgrade", async (req, res) => {
         .where(eq(subscriptions.userId, userId));
     }
 
-    const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
-      line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${baseUrl}/api/subscription/checkout/success`,
+      line_items: [{ price: priceId, quantity: 1 }],
+      success_url: `${baseUrl}/api/subscription/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/api/subscription/checkout/cancel`,
+      client_reference_id: String(userId),
       metadata: { userId: String(userId) },
+      subscription_data: { metadata: { userId: String(userId) } },
     });
 
     res.json({ checkoutUrl: session.url });
@@ -269,6 +281,9 @@ router.post("/upgrade", async (req, res) => {
 // ─── POST /api/subscription/portal ───────────────────────────────────────────
 // Stripe customer portal for managing/canceling the subscription.
 router.post("/portal", async (req, res) => {
+  if (!requireStripe(res)) return;
+  const baseUrl = requireAppBaseUrl(res);
+  if (!baseUrl) return;
   try {
     const userId = (req as RequestWithUser).user.id;
     const sub = await getOrCreateSubscription(userId);
@@ -276,11 +291,9 @@ router.post("/portal", async (req, res) => {
       res.status(400).json({ error: "No billing account yet" });
       return;
     }
-    const stripe = await getUncachableStripeClient();
-    const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await getStripeClient().billingPortal.sessions.create({
       customer: sub.stripeCustomerId,
-      return_url: `${baseUrl}/api/subscription/checkout/success`,
+      return_url: `${baseUrl}/`,
     });
     res.json({ portalUrl: session.url });
   } catch (err) {
@@ -292,10 +305,17 @@ router.post("/portal", async (req, res) => {
 // ─── POST /api/subscription/sync ─────────────────────────────────────────────
 // Client calls this after returning from checkout to refresh the local plan.
 router.post("/sync", async (req, res) => {
+  if (!requireStripe(res)) return;
   try {
     const userId = (req as RequestWithUser).user.id;
     const sub = await syncPlanFromStripe(userId);
-    res.json({ subscription: { plan: sub.plan, status: sub.status, cancelAtPeriodEnd: sub.cancelAtPeriodEnd } });
+    res.json({
+      subscription: {
+        plan: sub.plan,
+        status: sub.status,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      },
+    });
   } catch (err) {
     logger.error({ err }, "Subscription sync error");
     res.status(500).json({ error: "Could not sync subscription" });
@@ -304,6 +324,7 @@ router.post("/sync", async (req, res) => {
 
 // ─── POST /api/subscription/cancel ───────────────────────────────────────────
 router.post("/cancel", async (req, res) => {
+  if (!requireStripe(res)) return;
   try {
     const userId = (req as RequestWithUser).user.id;
     const [sub] = await db
@@ -319,19 +340,21 @@ router.post("/cancel", async (req, res) => {
 
     if (sub.stripeSubscriptionId) {
       // Real Stripe subscription: cancel at period end so the user keeps
-      // what they paid for. Webhooks + sync flip the plan when it lapses.
-      const stripe = await getUncachableStripeClient();
-      const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
+      // what they paid for. The webhook flips the plan when it lapses.
+      const updated = await getStripeClient().subscriptions.update(sub.stripeSubscriptionId, {
         cancel_at_period_end: true,
       });
       await db
         .update(subscriptions)
         .set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
         .where(eq(subscriptions.userId, userId));
+      const periodEnd = updated.items.data[0]?.current_period_end;
       res.json({
         success: true,
         subscription: { plan: "pro", status: sub.status, cancelAtPeriodEnd: true },
-        message: `Subscription will cancel at the end of the current billing period (${new Date(updated.items.data[0]?.current_period_end ? updated.items.data[0].current_period_end * 1000 : Date.now()).toISOString().slice(0, 10)}).`,
+        message: periodEnd
+          ? `Subscription will cancel at the end of the current billing period (${new Date(periodEnd * 1000).toISOString().slice(0, 10)}).`
+          : "Subscription will cancel at the end of the current billing period.",
       });
       return;
     }
@@ -356,9 +379,10 @@ router.post("/cancel", async (req, res) => {
 
 // ─── POST /api/subscription/activate-pro ─────────────────────────────────────
 // Admin-only endpoint: manually activate Pro (testing / manual upgrades).
-// Requires the ADMIN_SECRET env var to be set and matched via X-Admin-Secret header.
+// Requires ADMIN_SECRET to be set and matched via X-Admin-Secret header;
+// when ADMIN_SECRET is unset the endpoint is hidden (404) entirely.
 router.post("/activate-pro", async (req, res) => {
-  const adminSecret = process.env.ADMIN_SECRET;
+  const adminSecret = process.env.ADMIN_SECRET?.trim();
   const providedSecret = req.headers["x-admin-secret"];
   // Hash both sides to a fixed length before comparing — avoids leaking the
   // secret's length via the comparison and keeps timingSafeEqual valid.
@@ -373,21 +397,12 @@ router.post("/activate-pro", async (req, res) => {
   }
   try {
     const userId = (req as RequestWithUser).user.id;
+    await getOrCreateSubscription(userId);
     const [updated] = await db
       .update(subscriptions)
       .set({ plan: "pro", status: "active", updatedAt: new Date() })
       .where(eq(subscriptions.userId, userId))
       .returning();
-
-    if (!updated) {
-      const [created] = await db
-        .insert(subscriptions)
-        .values({ userId, plan: "pro", status: "active" })
-        .returning();
-      res.json({ subscription: created });
-      return;
-    }
-
     res.json({ subscription: updated });
   } catch (err) {
     logger.error({ err }, "Activate pro error");

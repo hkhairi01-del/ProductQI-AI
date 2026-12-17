@@ -1,21 +1,18 @@
-import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
-import { getStripeSync } from "./stripeClient";
 import { logger } from "./lib/logger";
-import { validateGeminiClient, GeminiApiKeyError } from "./lib/gemini";
-import { db } from "@workspace/db";
+import { validateGeminiClient, isGeminiConfigured } from "./lib/gemini";
+import { aiService } from "./lib/ai";
+import { db, isDatabaseConfigured } from "@workspace/db";
 import { sessions, emailVerifications, passwordResets } from "@workspace/db";
 import { lt } from "drizzle-orm";
 
+/**
+ * Long-lived server entry (local development / non-serverless hosting).
+ * On Vercel, serverless.ts is used instead — no listen(), no intervals,
+ * no startup side effects there.
+ */
 const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
-const port = Number(rawPort);
+const port = rawPort ? Number(rawPort) : 8080;
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
@@ -23,6 +20,7 @@ if (Number.isNaN(port) || port <= 0) {
 
 /** Remove expired sessions, email verifications, and password reset tokens from the DB. */
 async function cleanupExpiredTokens(): Promise<void> {
+  if (!isDatabaseConfigured) return;
   try {
     const now = new Date();
     const [s, e, p] = await Promise.all([
@@ -39,64 +37,29 @@ async function cleanupExpiredTokens(): Promise<void> {
   }
 }
 
-/**
- * Initialize Stripe: create the `stripe` schema, register the managed
- * webhook, and backfill existing Stripe data into the local database.
- * Failure is NON-fatal — the server starts normally; payment routes
- * return a 503 when Stripe is not configured, but all other routes work.
- */
-async function initStripe(): Promise<void> {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    logger.warn("DATABASE_URL is not set — skipping Stripe initialization");
-    return;
-  }
-
-  try {
-    logger.info("Initializing Stripe schema...");
-    await runMigrations({ databaseUrl });
-
-    const stripeSync = await getStripeSync();
-
-    const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
-    const webhookResult = (await stripeSync.findOrCreateManagedWebhook(
-      `${webhookBaseUrl}/api/stripe/webhook`,
-    )) as { webhook?: { url?: string } } | { url?: string } | undefined;
-    const webhookUrl =
-      (webhookResult as { webhook?: { url?: string } })?.webhook?.url ??
-      (webhookResult as { url?: string })?.url ??
-      "setup complete";
-    logger.info({ webhook: webhookUrl }, "Stripe webhook configured");
-
-    // Backfill runs in the background — the server can start serving immediately.
-    stripeSync
-      .syncBackfill({ object: "all" })
-      .then(() => logger.info("Stripe data synced"))
-      .catch((err) => logger.error({ err }, "Error syncing Stripe data"));
-  } catch (err) {
+// ── AI provider status (non-blocking) ────────────────────────────────────────
+// Primary provider is Muse (Meta Model API); Gemini is an optional
+// fallback behind AI_PROVIDER=gemini. AI is explanation-only: product
+// data routes work without it, explanation routes return structured 503s.
+{
+  const ai = aiService.info();
+  if (ai.provider === "gemini" && isGeminiConfigured()) {
+    validateGeminiClient().catch((err) => {
+      logger.warn({ err }, "Gemini startup probe failed — AI routes will return 503");
+    });
+  } else if (!ai.configured) {
     logger.warn(
-      { err },
-      "Stripe initialization skipped — connect Stripe via the Integrations tab to enable payments",
+      { provider: ai.provider },
+      "AI explanation provider is not configured — explanation routes will return 503 (product data unaffected)",
     );
+  } else {
+    logger.info({ provider: ai.provider, model: ai.model }, "AI explanation provider configured");
   }
 }
 
-// ── Gemini validation ─────────────────────────────────────────────────────────
-// Validate the Gemini key at startup. On auth failure, log ❌ clearly so the
-// operator can fix the key — but keep the server running so auth, subscriptions,
-// and other routes continue to work. AI routes return structured 503s when the
-// client is unavailable, which is the correct "fail fast" behaviour for callers.
-try {
-  await validateGeminiClient();
-} catch (err) {
-  // GeminiApiKeyError logged with ❌ inside validateGeminiClient().
-  // Non-AI routes must stay up, so we do NOT exit the process.
-  if (!(err instanceof GeminiApiKeyError)) {
-    logger.warn({ err }, "Gemini startup probe threw an unexpected error — AI routes will return 503");
-  }
+if (!isDatabaseConfigured) {
+  logger.warn("DATABASE_URL is not set — DB-backed routes will return 503");
 }
-
-await initStripe();
 
 app.listen(port, (err) => {
   if (err) {
@@ -106,7 +69,11 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Run cleanup immediately, then every 6 hours
-  cleanupExpiredTokens();
-  setInterval(cleanupExpiredTokens, 6 * 60 * 60 * 1000);
+  // Periodic cleanup only makes sense in a long-lived process. On Vercel
+  // (serverless.ts) there is no interval — expired tokens are rejected at
+  // lookup time anyway; a cron can prune them later if desired.
+  if (!process.env.VERCEL) {
+    cleanupExpiredTokens();
+    setInterval(cleanupExpiredTokens, 6 * 60 * 60 * 1000).unref();
+  }
 });

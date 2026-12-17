@@ -7,6 +7,31 @@ import type { RequestWithUser } from "../lib/auth";
 export const FREE_DAILY_LIMIT = 10;
 export const PRO_PRICE_USD = 29;
 
+/**
+ * Whether a local subscription row currently grants Pro.
+ * Only active/trialing count (past_due/canceled do not), and a subscription
+ * set to cancel at period end stops granting Pro once that period has ended
+ * even if the deletion webhook was missed. Manually granted Pro rows have no
+ * period end and stay Pro until downgraded.
+ */
+export function isProSubscription(sub: {
+  plan: string;
+  status: string;
+  cancelAtPeriodEnd?: boolean | null;
+  currentPeriodEnd?: Date | null;
+}): boolean {
+  if (sub.plan !== "pro") return false;
+  if (sub.status !== "active" && sub.status !== "trialing") return false;
+  if (
+    sub.cancelAtPeriodEnd &&
+    sub.currentPeriodEnd &&
+    sub.currentPeriodEnd.getTime() <= Date.now()
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** UTC midnight tomorrow — when the free quota resets. */
 function getResetTime(): string {
   const t = new Date();
@@ -40,7 +65,7 @@ export async function requirePro(req: Request, res: Response, next: NextFunction
     const userId = (req as RequestWithUser).user.id;
     const sub = await getOrCreateSubscription(userId);
 
-    const isActivePro = sub.plan === "pro" && sub.status !== "canceled";
+    const isActivePro = isProSubscription(sub);
     if (!isActivePro) {
       res.status(403).json({
         error: "Pro subscription required",
@@ -75,7 +100,7 @@ export async function trackAnalysis(req: Request, res: Response, next: NextFunct
     const sub = await getOrCreateSubscription(userId);
 
     // Pro users bypass tracking entirely
-    if (sub.plan === "pro" && sub.status !== "canceled") {
+    if (isProSubscription(sub)) {
       next();
       return;
     }

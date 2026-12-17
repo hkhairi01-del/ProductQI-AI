@@ -6,8 +6,10 @@ import React, {
   useCallback,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { apiUrl } from '@/utils/apiBase';
+import { messageFromErrorBody } from '@/utils/errorMessage';
 
-const getBase = () => `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/subscription`;
+const getBase = () => apiUrl('/api/subscription');
 
 export interface SubscriptionData {
   plan: 'free' | 'pro';
@@ -120,8 +122,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     });
     if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { error?: string };
-      throw new Error(body.error ?? 'Cancel failed');
+      const body = await res.json().catch(() => ({})) as Record<string, unknown>;
+      throw new Error(messageFromErrorBody(res.status, body) ?? 'Cancel failed');
     }
     await fetchSubscription(token);
   }, [token, fetchSubscription]);
@@ -133,9 +135,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ interval }),
     });
-    const body = await res.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
+    const body = await res.json().catch(() => ({})) as { checkoutUrl?: string } & Record<string, unknown>;
     if (!res.ok || !body.checkoutUrl) {
-      throw new Error(body.error ?? 'Could not start checkout');
+      throw new Error(messageFromErrorBody(res.status, body) ?? 'Could not start checkout');
     }
     return body.checkoutUrl;
   }, [token]);
@@ -146,9 +148,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     });
-    const body = await res.json().catch(() => ({})) as { portalUrl?: string; error?: string };
+    const body = await res.json().catch(() => ({})) as { portalUrl?: string } & Record<string, unknown>;
     if (!res.ok || !body.portalUrl) {
-      throw new Error(body.error ?? 'Could not open billing portal');
+      throw new Error(messageFromErrorBody(res.status, body) ?? 'Could not open billing portal');
     }
     return body.portalUrl;
   }, [token]);

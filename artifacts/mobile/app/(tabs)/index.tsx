@@ -6,7 +6,6 @@ import {
   StyleSheet,
   RefreshControl,
   TouchableOpacity,
-  FlatList,
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -15,22 +14,24 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
-import { useSubscription } from '@/context/SubscriptionContext';
-import { useTrendingProducts, useDailyPicks, useDashboardStats } from '@/hooks/useProducts';
+import {
+  useTrendingProducts,
+  useProductSearch,
+  useDashboardStats,
+} from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ProductCard';
 import { StatCard } from '@/components/StatCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CategoryPills } from '@/components/CategoryPills';
 import { SkeletonProductCard, SkeletonStatCard } from '@/components/SkeletonCard';
-import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
+import {
+  ProvenanceBanner,
+  ProductsEmptyState,
+  SourceStatusChips,
+} from '@/components/SourceStatus';
 import { getApiErrorMessage } from '@/utils/errorMessage';
+import { formatCount, formatMoney, isPresentNumber } from '@/utils/productFormat';
 import type { Product } from '@/types';
-
-function fmtNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K`;
-  return `${n}`;
-}
 
 export default function DashboardScreen() {
   const colors = useColors();
@@ -38,46 +39,78 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { features } = useSubscription();
   const [selectedCategory, setSelectedCategory] = React.useState('all');
   const [refreshing, setRefreshing] = React.useState(false);
 
-  const { data: statsData, refetch: refetchStats, isFetching: statsFetching, isError: statsError, error: statsErrorObj } = useDashboardStats();
-  const {
-    data: trendingData,
-    refetch: refetchTrending,
-    isFetching: trendingFetching,
-    isLoading: trendingLoading,
-    isError: trendingError,
-    error: trendingErrorObj,
-  } = useTrendingProducts('US', selectedCategory);
-  const {
-    data: picksData,
-    refetch: refetchPicks,
-    isLoading: picksLoading,
-    isError: picksError,
-    error: picksErrorObj,
-  } = useDailyPicks();
+  const statsQuery = useDashboardStats();
+  const trendingQuery = useTrendingProducts(20);
+  // A category pill is a real search term against the sources, not a
+  // pre-baked feed.
+  const categoryQuery = useProductSearch(
+    selectedCategory === 'all' ? '' : selectedCategory,
+    'all',
+    20,
+  );
+  const productsQuery = selectedCategory === 'all' ? trendingQuery : categoryQuery;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refetchStats(), refetchTrending(), refetchPicks()]);
+    await Promise.all([statsQuery.refetch(), productsQuery.refetch()]);
     setRefreshing(false);
-  }, [refetchStats, refetchTrending, refetchPicks]);
+  }, [statsQuery, productsQuery]);
 
-  const stats = statsData?.stats;
-  const insights = statsData?.marketInsights ?? [];
-  const trending = trendingData?.products ?? [];
-  const picks = picksData?.picks ?? [];
-
-  const isLoading = trendingLoading || picksLoading;
+  const stats = statsQuery.data?.stats ?? null;
+  const products = productsQuery.data?.products ?? [];
+  const sources = productsQuery.data?.sources ?? statsQuery.data?.sources;
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
 
-  const urgencyColor = (u: string) => {
-    if (u === 'high') return colors.hot;
-    if (u === 'medium') return colors.warning;
-    return colors.mutedForeground;
-  };
+  // Only non-null values the backend actually returned. Labels describe
+  // fetched data, never global totals.
+  const statCards: { label: string; value: string; icon: string; accent: string }[] = [];
+  if (stats) {
+    const fetched = stats.productsFetched ?? stats.productsTracked;
+    if (isPresentNumber(fetched)) {
+      statCards.push({
+        label: t('dashboard.products_fetched', 'Listings fetched'),
+        value: formatCount(fetched) ?? '',
+        icon: 'package',
+        accent: colors.primary,
+      });
+    }
+    if (isPresentNumber(stats.sourcesOk)) {
+      statCards.push({
+        label: t('dashboard.sources_connected', 'Sources connected'),
+        value: String(stats.sourcesOk),
+        icon: 'link',
+        accent: colors.accent,
+      });
+    }
+    if (isPresentNumber(stats.avgScore)) {
+      statCards.push({
+        label: t('dashboard.avg_score', 'Avg score (est.)'),
+        value: stats.avgScore.toFixed(0),
+        icon: 'bar-chart-2',
+        accent: colors.hot,
+      });
+    }
+    const avgPrice = formatMoney(stats.avgPrice);
+    if (avgPrice) {
+      statCards.push({
+        label: t('dashboard.avg_price', 'Avg fetched price'),
+        value: avgPrice,
+        icon: 'tag',
+        accent: colors.success,
+      });
+    }
+    if (isPresentNumber(stats.avgProfitMargin)) {
+      statCards.push({
+        label: t('dashboard.avg_profit_margin', 'Avg gross margin*'),
+        value: `${stats.avgProfitMargin.toFixed(0)}%`,
+        icon: 'percent',
+        accent: colors.success,
+      });
+    }
+  }
 
   return (
     <ScrollView
@@ -88,7 +121,6 @@ export default function DashboardScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
       }
     >
-      {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>
@@ -113,237 +145,90 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Stats Row */}
-      <View style={styles.statsRow}>
-        {statsFetching || (!stats && !statsError) ? (
-          <>
-            <SkeletonStatCard />
-            <SkeletonStatCard />
-            <SkeletonStatCard />
-          </>
-        ) : statsError || !stats ? (
-          <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
-            <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
-              {statsErrorObj ? getApiErrorMessage(statsErrorObj) : t('dashboard.error_stats')}
-            </Text>
-          </View>
-        ) : (
-          <>
+      <ProvenanceBanner fetchedAt={productsQuery.data?.fetchedAt} />
+      <SourceStatusChips sources={sources} />
+
+      {/* Stats: rendered only from non-null backend values */}
+      {statsQuery.isLoading ? (
+        <View style={styles.statsRow}>
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+        </View>
+      ) : statCards.length > 0 ? (
+        <View style={styles.statsRow}>
+          {statCards.slice(0, 3).map((card) => (
             <StatCard
-              label={t('dashboard.products_tracked')}
-              value={fmtNum(stats.productsTracked as number)}
-              icon="package"
-              accent={colors.primary}
-              trend="up"
-              trendValue={`+${stats.marketGrowthPct}%`}
+              key={card.label}
+              label={card.label}
+              value={card.value}
+              icon={card.icon}
+              accent={card.accent}
             />
-            <StatCard
-              label={t('dashboard.trending_today')}
-              value={fmtNum(stats.trendingToday as number)}
-              icon="trending-up"
-              accent={colors.hot}
-              trend="up"
-              trendValue={t('dashboard.vs_yesterday')}
-            />
-            <StatCard
-              label={t('dashboard.new_opportunities')}
-              value={fmtNum(stats.newOpportunities as number)}
-              icon="zap"
-              accent={colors.accent}
-              trend="up"
-              trendValue={t('dashboard.this_week')}
-            />
-          </>
-        )}
-      </View>
-      <View style={styles.disclaimerRow}>
-        <AIDisclaimerNote variant="inline" />
-      </View>
-      {/* Market Insights */}
-      {insights.length > 0 && (
-        <View style={styles.section}>
-          <SectionHeader title={t('dashboard.market_insights')} icon="bar-chart-2" />
-          <View style={styles.insightsCol}>
-            {insights.slice(0, 2).map((ins, i) => (
-              <View
-                key={i}
-                style={[styles.insightCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={styles.insightTop}>
-                  <View
-                    style={[
-                      styles.urgencyDot,
-                      { backgroundColor: urgencyColor(ins.urgency) },
-                    ]}
-                  />
-                  <Text
-                    style={[styles.insightTitle, { color: colors.foreground }]}
-                    numberOfLines={1}
-                  >
-                    {ins.title}
-                  </Text>
-                  <View
-                    style={[
-                      styles.trendBadge,
-                      {
-                        backgroundColor:
-                          ins.trend === 'up'
-                            ? `${colors.success}22`
-                            : ins.trend === 'down'
-                            ? `${colors.destructive}22`
-                            : colors.secondary,
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name={ins.trend === 'up' ? 'trending-up' : ins.trend === 'down' ? 'trending-down' : 'minus'}
-                      size={12}
-                      color={
-                        ins.trend === 'up'
-                          ? colors.success
-                          : ins.trend === 'down'
-                          ? colors.destructive
-                          : colors.mutedForeground
-                      }
-                    />
-                  </View>
-                </View>
-                <Text style={[styles.insightDesc, { color: colors.mutedForeground }]}>
-                  {ins.description}
-                </Text>
-                <Text style={[styles.insightCategory, { color: colors.primary }]}>
-                  {ins.category}
-                </Text>
-              </View>
-            ))}
-          </View>
+          ))}
+        </View>
+      ) : statsQuery.isError ? (
+        <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
+          <Feather name="wifi-off" size={14} color={colors.destructive} />
+          <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
+            {getApiErrorMessage(statsQuery.error)}
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.unavailableCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Feather name="bar-chart-2" size={16} color={colors.mutedForeground} />
+          <Text style={[styles.unavailableText, { color: colors.mutedForeground }]}>
+            {t(
+              'dashboard.stats_unavailable',
+              'No summary statistics yet — they are computed only from real fetched listings once a source is connected.',
+            )}
+          </Text>
         </View>
       )}
 
-      {/* Daily AI Picks */}
       <View style={styles.section}>
         <SectionHeader
-          title={t('dashboard.daily_picks_title')}
-          subtitle={features.dailyPicks ? t('dashboard.daily_picks_subtitle') : t('dashboard.daily_picks_pro_label')}
-          icon="star"
-          iconColor={colors.warning}
-          badge={features.dailyPicks && picks.length ? picks.length : undefined}
+          title={
+            selectedCategory === 'all'
+              ? t('dashboard.trending_now', 'Fetched listings')
+              : t('discover.results_for', { query: selectedCategory })
+          }
+          subtitle={t(
+            'dashboard.trending_subtitle',
+            'Real listings from connected sources, scored from fetched fields',
+          )}
+          icon="zap"
+          iconColor={colors.hot}
+          badge={products.length > 0 ? products.length : undefined}
         />
-        {!features.dailyPicks ? (
-          /* Locked state for free users */
-          <TouchableOpacity
-            style={[styles.picksLocked, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => router.push('/upgrade')}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.picksLockedIcon, { backgroundColor: `${colors.warning}18` }]}>
-              <Feather name="lock" size={16} color={colors.warning} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.picksLockedTitle, { color: colors.foreground }]}>{t('dashboard.daily_picks_title')} — Pro</Text>
-              <Text style={[styles.picksLockedDesc, { color: colors.mutedForeground }]}>
-                {t('dashboard.daily_picks_pro_desc')}
-              </Text>
-            </View>
-            <View style={[styles.picksUpgradeBadge, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.picksUpgradeBadgeText, { color: colors.primaryForeground }]}>{t('common.upgrade')}</Text>
-            </View>
-          </TouchableOpacity>
-        ) : picksLoading ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <SkeletonStatCard />
-              </View>
-            ))}
-          </ScrollView>
-        ) : picksError ? (
-          <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
-            <Feather name="wifi-off" size={14} color={colors.destructive} />
-            <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
-              {picksErrorObj ? getApiErrorMessage(picksErrorObj) : t('dashboard.error_stats')}
-            </Text>
-          </View>
-        ) : picks.length === 0 ? (
-          <View style={[styles.picksEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Feather name="star" size={22} color={colors.mutedForeground} />
-            <Text style={[styles.picksEmptyText, { color: colors.mutedForeground }]}>{t('dashboard.daily_picks_subtitle')}</Text>
-          </View>
-        ) : (
-          <FlatList
-            data={picks.slice(0, 6)}
-            keyExtractor={(item) => item.id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12 }}
-            renderItem={({ item }) => (
-              <View
-                style={[
-                  styles.pickCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.pickTop}>
-                  <View style={[styles.aiPickBadge, { backgroundColor: `${colors.warning}22` }]}>
-                    <Feather name="star" size={10} color={colors.warning} />
-                    <Text style={[styles.aiPickText, { color: colors.warning }]}>{t('dashboard.pick_badge')}</Text>
-                  </View>
-                  <Text style={[styles.pickScore, { color: colors.primary }]}>{item.aiScore}</Text>
-                </View>
-                <Text style={[styles.pickTitle, { color: colors.foreground }]} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                {item.pickReason && (
-                  <Text style={[styles.pickReason, { color: colors.mutedForeground }]} numberOfLines={2}>
-                    {item.pickReason}
-                  </Text>
-                )}
-                <View style={styles.pickMeta}>
-                  <Text style={[styles.pickPrice, { color: colors.foreground }]}>
-                    ${item.price.toFixed(2)}
-                  </Text>
-                  <Text style={[styles.pickGrowth, { color: colors.success }]}>
-                    +{item.growthPercent.toFixed(0)}%
-                  </Text>
-                </View>
-              </View>
-            )}
-          />
-        )}
-      </View>
-
-      {/* Category Filter */}
-      <View style={styles.section}>
-        <SectionHeader title={t('dashboard.trending_now')} icon="zap" iconColor={colors.hot} />
         <CategoryPills selected={selectedCategory} onSelect={setSelectedCategory} />
       </View>
 
-      {/* Trending Products */}
       <View style={styles.section}>
-        {isLoading || trendingFetching ? (
+        {productsQuery.isLoading ? (
           [0, 1, 2].map((i) => <SkeletonProductCard key={i} />)
-        ) : trendingError ? (
+        ) : productsQuery.isError ? (
           <View style={[styles.errorBanner, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Feather name="wifi-off" size={14} color={colors.destructive} />
             <Text style={[styles.errorBannerText, { color: colors.destructive }]}>
-              {trendingErrorObj ? getApiErrorMessage(trendingErrorObj) : t('dashboard.error_stats')}
+              {getApiErrorMessage(productsQuery.error)}
             </Text>
           </View>
-        ) : trending.length === 0 ? (
-          <View style={[styles.trendingEmpty, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Feather name="zap" size={24} color={colors.mutedForeground} />
-            <Text style={[styles.trendingEmptyText, { color: colors.mutedForeground }]}>{t('discover.no_results_description')}</Text>
-          </View>
+        ) : products.length === 0 ? (
+          <ProductsEmptyState
+            sources={sources}
+            message={productsQuery.data?.message}
+          />
         ) : (
-          trending.map((product: Product) => (
-            <ProductCard key={product.id} product={product} />
-          ))
+          <>
+            {products.map((product: Product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </>
         )}
       </View>
 
-      {/* Bottom Padding */}
-      <View style={{ height: Platform.OS === 'web' ? 100 : 100 }} />
+      <View style={{ height: 100 }} />
     </ScrollView>
   );
 }
@@ -383,8 +268,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: { fontSize: 16, fontFamily: 'Inter_700Bold' },
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 8, flexWrap: 'wrap' },
-  disclaimerRow: { marginBottom: 20 },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 20, flexWrap: 'wrap' },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -392,81 +276,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
-    flex: 1,
+    marginBottom: 20,
   },
   errorBannerText: { fontSize: 13, fontFamily: 'Inter_500Medium', flex: 1 },
-  picksEmpty: {
+  unavailableCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     borderRadius: 12,
     borderWidth: 1,
-    padding: 16,
+    padding: 14,
+    marginBottom: 20,
   },
-  picksEmptyText: { fontSize: 13, fontFamily: 'Inter_400Regular', flex: 1 },
-  trendingEmpty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 32,
-  },
-  trendingEmptyText: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  unavailableText: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, flex: 1 },
   section: { marginBottom: 24 },
-  insightsCol: { gap: 10 },
-  insightCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 6,
-  },
-  insightTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  urgencyDot: { width: 7, height: 7, borderRadius: 4 },
-  insightTitle: { flex: 1, fontSize: 14, fontFamily: 'Inter_600SemiBold' },
-  trendBadge: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  insightDesc: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
-  insightCategory: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 0.3 },
-  pickCard: {
-    width: 180,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-    gap: 8,
-  },
-  pickTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  aiPickBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 5,
-  },
-  aiPickText: { fontSize: 10, fontFamily: 'Inter_700Bold' },
-  pickScore: { fontSize: 20, fontFamily: 'Inter_700Bold' },
-  pickTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', lineHeight: 20 },
-  pickReason: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17 },
-  pickMeta: { flexDirection: 'row', justifyContent: 'space-between' },
-  pickPrice: { fontSize: 15, fontFamily: 'Inter_700Bold' },
-  pickGrowth: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
-  picksLocked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-  },
-  picksLockedIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  picksLockedTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
-  picksLockedDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 2 },
-  picksUpgradeBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  picksUpgradeBadgeText: { fontSize: 12, fontFamily: 'Inter_700Bold' },
 });

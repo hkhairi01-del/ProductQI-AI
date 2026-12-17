@@ -7,6 +7,7 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
 }
 
+/** Estimated score badge — the number is modelled from fetched fields. */
 export function AIScoreBadge({ score, size = 'md' }: Props) {
   const colors = useColors();
 
@@ -41,8 +42,8 @@ export function AIScoreBadge({ score, size = 'md' }: Props) {
       <Text style={[styles.score, { fontSize: dimensions.fontSize, color }]}>
         {score}
       </Text>
-      <Text style={[styles.label, { fontSize: dimensions.label, color: colors.mutedForeground }]}>
-        AI
+      <Text numberOfLines={1} style={[styles.label, { fontSize: dimensions.label, color: colors.mutedForeground }]}>
+        est.
       </Text>
     </View>
   );

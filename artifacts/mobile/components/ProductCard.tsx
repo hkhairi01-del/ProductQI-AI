@@ -14,35 +14,19 @@ import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { AIScoreBadge } from './AIScoreBadge';
 import { AIDisclaimerNote } from './AIDisclaimerNote';
-import { TrendSparkline } from './TrendSparkline';
 import { useApp } from '@/context/AppContext';
+import {
+  SOURCE_COLORS,
+  formatConfidence,
+  formatCount,
+  formatFetchedAt,
+  formatMoney,
+  grossMarginPct,
+  isPresentNumber,
+  isPresentRating,
+  sourceLabel,
+} from '@/utils/productFormat';
 import type { Product } from '@/types';
-
-const PLATFORM_LABELS: Record<string, string> = {
-  aliexpress: 'AliExpress',
-  amazon: 'Amazon',
-  shopify: 'Shopify',
-  tiktok: 'TikTok',
-};
-
-const PLATFORM_COLORS: Record<string, string> = {
-  aliexpress: '#E62831',
-  amazon: '#FF9900',
-  shopify: '#96BF48',
-  tiktok: '#010101',
-};
-
-function fmt(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toFixed(0)}`;
-}
-
-function fmtNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K`;
-  return `${n}`;
-}
 
 interface Props {
   product: Product;
@@ -51,6 +35,11 @@ interface Props {
   variant?: 'default' | 'compact';
 }
 
+/**
+ * Card for a real fetched listing. Only non-null fetched fields render —
+ * a missing rating/orders/competition value is hidden, never shown as 0.
+ * The score is labelled as an estimate from the fetched fields.
+ */
 export function ProductCard({ product, onPress, style, variant = 'default' }: Props) {
   const colors = useColors();
   const router = useRouter();
@@ -80,7 +69,33 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
     }
   };
 
-  const imageUri = `https://picsum.photos/seed/${product.id}/400/400`;
+  const imageUri = product.imageUrl?.trim() ? product.imageUrl : null;
+  const placeholder = (placeholderStyle: object, iconSize: number) => (
+    <View
+      style={[
+        placeholderStyle,
+        styles.placeholder,
+        { backgroundColor: colors.secondary, borderColor: colors.border },
+      ]}
+      accessibilityLabel={t('product.no_image', 'No product image')}
+    >
+      <Feather name="package" size={iconSize} color={colors.mutedForeground} />
+    </View>
+  );
+
+  const price = formatMoney(product.price);
+  const supplierPrice = formatMoney(product.supplierPrice);
+  const margin = grossMarginPct(product);
+  const fetchedDate = formatFetchedAt(product.provenance?.fetchedAt);
+  const sourceColor = SOURCE_COLORS[product.source?.toLowerCase()] ?? colors.mutedForeground;
+
+  const sourceBadge = (
+    <View style={[styles.sourceBadge, { backgroundColor: `${sourceColor}22` }]}>
+      <Text style={[styles.sourceText, { color: sourceColor }]}>
+        {sourceLabel(product.source)}
+      </Text>
+    </View>
+  );
 
   if (variant === 'compact') {
     return (
@@ -89,23 +104,67 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
         onPress={handlePress}
         activeOpacity={0.8}
       >
-        <Image source={{ uri: imageUri }} style={styles.compactImage} />
+        {imageUri ? (
+          <Image source={{ uri: imageUri }} style={styles.compactImage} />
+        ) : (
+          placeholder(styles.compactImage, 20)
+        )}
         <View style={styles.compactBody}>
           <Text style={[styles.compactTitle, { color: colors.foreground }]} numberOfLines={2}>
             {product.title}
           </Text>
           <View style={styles.compactMeta}>
-            <Text style={[styles.compactPrice, { color: colors.primary }]}>
-              ${(product.price ?? 0).toFixed(2)}
-            </Text>
-            <Text style={[styles.compactGrowth, { color: colors.success }]}>
-              +{(product.growthPercent ?? 0).toFixed(0)}%
-            </Text>
+            {sourceBadge}
+            {price ? (
+              <Text style={[styles.compactPrice, { color: colors.primary }]}>{price}</Text>
+            ) : null}
           </View>
         </View>
-        <AIScoreBadge score={product.aiScore} size="sm" />
+        {product.score ? <AIScoreBadge score={Math.round(product.score.total)} size="sm" /> : null}
       </TouchableOpacity>
     );
+  }
+
+  // Stats row: only fetched, non-null values.
+  const stats: { icon: string; value: string; label: string }[] = [];
+  if (isPresentRating(product.rating)) {
+    stats.push({
+      icon: 'star',
+      value: product.rating.toFixed(1),
+      label: isPresentNumber(product.reviewCount)
+        ? t('real_data.reviews_count', {
+            count: formatCount(product.reviewCount),
+            defaultValue: '{{count}} reviews',
+          })
+        : t('real_data.rating', 'rating'),
+    });
+  } else if (isPresentNumber(product.reviewCount)) {
+    stats.push({
+      icon: 'message-circle',
+      value: formatCount(product.reviewCount) ?? '',
+      label: t('real_data.reviews', 'reviews'),
+    });
+  }
+  if (isPresentNumber(product.orders)) {
+    stats.push({
+      icon: 'shopping-cart',
+      value: formatCount(product.orders) ?? '',
+      label: t('real_data.orders', 'orders'),
+    });
+  }
+  if (isPresentNumber(product.competitionCount)) {
+    stats.push({
+      icon: 'users',
+      value: formatCount(product.competitionCount) ?? '',
+      label: t('real_data.competing_listings', 'competing listings'),
+    });
+  }
+  if (margin !== null) {
+    stats.push({
+      icon: 'percent',
+      value: `${margin.toFixed(0)}%`,
+      label: t('real_data.gross_margin', 'gross margin*'),
+    });
   }
 
   return (
@@ -114,29 +173,21 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
       onPress={handlePress}
       activeOpacity={0.85}
     >
-      {/* Header Row */}
       <View style={styles.header}>
-        <Image source={{ uri: imageUri }} style={styles.image} />
+        {imageUri ? (
+          <Image source={{ uri: imageUri }} style={styles.image} />
+        ) : (
+          placeholder(styles.image, 26)
+        )}
 
         <View style={styles.headerContent}>
-          {/* Badges Row */}
           <View style={styles.badgeRow}>
-            <View style={[styles.platformBadge, { backgroundColor: `${PLATFORM_COLORS[product.platform] ?? '#888'}22` }]}>
-              <Text style={[styles.platformText, { color: PLATFORM_COLORS[product.platform] ?? colors.mutedForeground }]}>
-                {PLATFORM_LABELS[product.platform] ?? product.platform}
+            {sourceBadge}
+            {product.category ? (
+              <Text style={[styles.categoryText, { color: colors.mutedForeground }]} numberOfLines={1}>
+                {product.category}
               </Text>
-            </View>
-            {product.isHot && (
-              <View style={[styles.hotBadge, { backgroundColor: `${colors.hot}22` }]}>
-                <Feather name="zap" size={10} color={colors.hot} />
-                <Text style={[styles.hotText, { color: colors.hot }]}>{t('product.hot')}</Text>
-              </View>
-            )}
-            {product.saturationLevel === 'low' && (
-              <View style={[styles.lowBadge, { backgroundColor: `${colors.success}22` }]}>
-                <Text style={[styles.lowText, { color: colors.success }]}>LOW SAT</Text>
-              </View>
-            )}
+            ) : null}
           </View>
 
           <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
@@ -144,76 +195,71 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
           </Text>
 
           <View style={styles.priceRow}>
-            <Text style={[styles.price, { color: colors.foreground }]}>
-              ${(product.price ?? 0).toFixed(2)}
-            </Text>
-            <Text style={[styles.margin, { color: colors.success }]}>
-              {(product.profitMarginEst ?? 0).toFixed(0)}% margin
-            </Text>
+            {price ? (
+              <Text style={[styles.price, { color: colors.foreground }]}>{price}</Text>
+            ) : null}
+            {supplierPrice ? (
+              <Text style={[styles.supplierPrice, { color: colors.mutedForeground }]}>
+                {t('real_data.supplier_price', {
+                  price: supplierPrice,
+                  defaultValue: 'supplier {{price}}',
+                })}
+              </Text>
+            ) : null}
           </View>
+          {fetchedDate ? (
+            <Text style={[styles.fetchedText, { color: colors.mutedForeground }]}>
+              {t('real_data.fetched_on', {
+                date: fetchedDate,
+                defaultValue: 'Fetched {{date}}',
+              })}
+            </Text>
+          ) : null}
         </View>
 
-        <AIScoreBadge score={product.aiScore} size="md" />
+        {product.score ? (
+          <View style={styles.scoreWrap}>
+            <AIScoreBadge score={Math.round(product.score.total)} size="md" />
+            {formatConfidence(product.score.confidence) ? (
+              <Text style={[styles.confidenceText, { color: colors.mutedForeground }]}>
+                {t('real_data.confidence', {
+                  value: formatConfidence(product.score.confidence),
+                  defaultValue: '{{value}} conf.',
+                })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
-      {/* Stats Row */}
-      <View style={[styles.statsRow, { borderTopColor: colors.border }]}>
-        <View style={styles.stat}>
-          <Feather name="trending-up" size={12} color={colors.success} />
-          <Text style={[styles.statValue, { color: colors.success }]}>
-            +{(product.growthPercent ?? 0).toFixed(0)}%
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>growth</Text>
+      {stats.length > 0 ? (
+        <View style={[styles.statsRow, { borderTopColor: colors.border }]}>
+          {stats.map((stat, i) => (
+            <React.Fragment key={stat.label}>
+              {i > 0 ? (
+                <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+              ) : null}
+              <View style={styles.stat}>
+                <Feather name={stat.icon as never} size={12} color={colors.mutedForeground} />
+                <Text style={[styles.statValue, { color: colors.foreground }]}>{stat.value}</Text>
+                <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
+                  {stat.label}
+                </Text>
+              </View>
+            </React.Fragment>
+          ))}
         </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-        <View style={styles.stat}>
-          <Feather name="shopping-cart" size={12} color={colors.mutedForeground} />
-          <Text style={[styles.statValue, { color: colors.foreground }]}>
-            {fmtNum(product.monthlyOrders)}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>orders/mo</Text>
-        </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-        <View style={styles.stat}>
-          <Feather name="dollar-sign" size={12} color={colors.mutedForeground} />
-          <Text style={[styles.statValue, { color: colors.foreground }]}>
-            {fmt(product.revenueEstimate)}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>revenue/mo</Text>
-        </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-        <View style={styles.stat}>
-          <Feather name="users" size={12} color={colors.mutedForeground} />
-          <Text style={[styles.statValue, { color: colors.foreground }]}>
-            {product.competitorCount}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>competitors</Text>
-        </View>
-      </View>
+      ) : null}
 
-      {/* AI data disclaimer */}
-      <View style={styles.disclaimer}>
-        <AIDisclaimerNote variant="inline" />
-      </View>
-
-      {/* Sparkline + Actions */}
       <View style={styles.footer}>
-        <View>
-          <Text style={[styles.sparkLabel, { color: colors.mutedForeground }]}>7-day trend</Text>
-          <TrendSparkline
-            data={product.trendHistory ?? [50, 55, 60, 70, 80, 90, 100]}
-            width={80}
-            height={28}
-          />
-        </View>
-
+        <AIDisclaimerNote variant="inline" kind="score" />
         <TouchableOpacity
           style={[styles.saveBtn, { borderColor: saved ? colors.primary : colors.border }]}
           onPress={handleSave}
           activeOpacity={0.7}
         >
           <Feather
-            name={saved ? 'bookmark' : 'bookmark'}
+            name="bookmark"
             size={14}
             color={saved ? colors.primary : colors.mutedForeground}
           />
@@ -227,118 +273,38 @@ export function ProductCard({ product, onPress, style, variant = 'default' }: Pr
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    gap: 12,
-    padding: 14,
-  },
-  image: {
-    width: 72,
-    height: 72,
-    borderRadius: 10,
-  },
-  headerContent: {
-    flex: 1,
-    gap: 5,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  platformBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  platformText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  hotBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  hotText: {
-    fontSize: 10,
-    fontFamily: 'Inter_700Bold',
-  },
-  lowBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  lowText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  title: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    lineHeight: 20,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  price: {
-    fontSize: 15,
-    fontFamily: 'Inter_700Bold',
-  },
-  margin: {
-    fontSize: 12,
-    fontFamily: 'Inter_500Medium',
-  },
+  card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden', marginBottom: 12 },
+  header: { flexDirection: 'row', gap: 12, padding: 14 },
+  image: { width: 72, height: 72, borderRadius: 10 },
+  headerContent: { flex: 1, gap: 5 },
+  badgeRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
+  sourceBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
+  sourceText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  categoryText: { fontSize: 11, fontFamily: 'Inter_400Regular', flexShrink: 1 },
+  title: { fontSize: 14, fontFamily: 'Inter_600SemiBold', lineHeight: 20 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  price: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  supplierPrice: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  fetchedText: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  scoreWrap: { alignItems: 'center', gap: 3 },
+  confidenceText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
   statsRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    gap: 0,
   },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statValue: {
-    fontSize: 13,
-    fontFamily: 'Inter_700Bold',
-  },
-  statLabel: {
-    fontSize: 10,
-    fontFamily: 'Inter_400Regular',
-  },
-  statDivider: {
-    width: 1,
-    marginHorizontal: 4,
-  },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontSize: 13, fontFamily: 'Inter_700Bold' },
+  statLabel: { fontSize: 10, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  statDivider: { width: 1, marginHorizontal: 4 },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingBottom: 12,
-  },
-  disclaimer: {
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-  },
-  sparkLabel: {
-    fontSize: 10,
-    fontFamily: 'Inter_400Regular',
-    marginBottom: 4,
+    gap: 8,
   },
   saveBtn: {
     flexDirection: 'row',
@@ -349,11 +315,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  saveBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  // Compact variant
+  saveBtnText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   compact: {
     borderRadius: 12,
     borderWidth: 1,
@@ -363,30 +325,10 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 8,
   },
-  compactImage: {
-    width: 52,
-    height: 52,
-    borderRadius: 8,
-  },
-  compactBody: {
-    flex: 1,
-    gap: 4,
-  },
-  compactTitle: {
-    fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
-    lineHeight: 18,
-  },
-  compactMeta: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  compactPrice: {
-    fontSize: 13,
-    fontFamily: 'Inter_700Bold',
-  },
-  compactGrowth: {
-    fontSize: 12,
-    fontFamily: 'Inter_500Medium',
-  },
+  compactImage: { width: 52, height: 52, borderRadius: 8 },
+  placeholder: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  compactBody: { flex: 1, gap: 4 },
+  compactTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', lineHeight: 18 },
+  compactMeta: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  compactPrice: { fontSize: 13, fontFamily: 'Inter_700Bold' },
 });

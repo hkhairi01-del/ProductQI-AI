@@ -25,12 +25,10 @@ export function PaywallSheet({ visible, onDismiss, feature }: PaywallSheetProps)
   const { t } = useTranslation();
 
   const PRO_FEATURES = [
-    { icon: 'star' as const, label: t('paywall.feature_daily_picks_detail') },
-    { icon: 'play-circle' as const, label: t('paywall.feature_ads_detail') },
-    { icon: 'eye' as const, label: t('paywall.feature_competitors_detail') },
     { icon: 'cpu' as const, label: t('paywall.feature_unlimited_detail') },
-    { icon: 'download' as const, label: t('paywall.feature_export_detail') },
-    { icon: 'zap' as const, label: t('paywall.feature_priority_detail') },
+    { icon: 'search' as const, label: t('paywall.feature_real_search_detail', 'Real fetched listings from connected sources') },
+    // Ads, competitor data, export and priority support are not available,
+    // so they must not be advertised as Pro features.
   ];
 
   const handleUpgrade = () => {

@@ -11,7 +11,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Platform } from 'react-native';
-import * as Updates from 'expo-updates';
+import { reloadApp } from '@/lib/reloadApp';
 import i18n, {
   type LanguageCode,
   SUPPORTED_LANGUAGES,
@@ -66,13 +66,9 @@ export function LanguageProvider({ children, initialLanguage }: LanguageProvider
             {
               text: i18n.t('profile.language_restart_btn'),
               onPress: () => {
-                // Expo updates reload (works in both Expo Go and builds)
-                try {
-                  void Updates.reloadAsync();
-                } catch {
-                  // Fallback: RN's DevSettings reload (dev only)
-                  // In production without expo-updates the user needs to kill & reopen
-                }
+                // Native reload via expo-updates (lib/reloadApp.ts);
+                // if it fails the user needs to kill & reopen the app.
+                reloadApp().catch(() => {});
               },
             },
           ],

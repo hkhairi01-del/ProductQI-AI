@@ -97,3 +97,15 @@ export const subscriptionLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many subscription requests — try again shortly." },
 });
+
+/**
+ * Resend-verification limiter: 5 requests per hour per IP.
+ * Prevents using the endpoint to email-bomb an address.
+ */
+export const resendVerificationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many verification emails requested — try again in an hour." },
+});

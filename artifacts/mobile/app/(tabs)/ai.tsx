@@ -19,9 +19,11 @@ import { useAIChat } from '@/hooks/useAIChat';
 import { useApp } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { UsageMeter } from '@/components/UsageMeter';
+import { AIDisclaimerNote } from '@/components/AIDisclaimerNote';
 import type { ChatMessage } from '@/types';
 
 function MessageBubble({ message, colors }: { message: ChatMessage; colors: ReturnType<typeof useColors> }) {
+  const { t } = useTranslation();
   const isUser = message.role === 'user';
 
   return (
@@ -39,6 +41,11 @@ function MessageBubble({ message, colors }: { message: ChatMessage; colors: Retu
             : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
         ]}
       >
+        {!isUser ? (
+          <Text style={[styles.aiLabel, { color: colors.mutedForeground }]}>
+            {t('ai.explanation_label', 'AI explanation')}
+          </Text>
+        ) : null}
         {!isUser && !message.content ? (
           <View style={styles.typingDots}>
             <View style={[styles.dot, { backgroundColor: colors.mutedForeground }]} />
@@ -158,6 +165,10 @@ export default function AIScreen() {
             <Feather name="trash-2" size={15} color={colors.mutedForeground} />
           </TouchableOpacity>
         )}
+      </View>
+      {/* AI chat is an explanation layer, not a data source */}
+      <View style={styles.bannerWrap}>
+        <AIDisclaimerNote variant="banner" kind="ai" />
       </View>
       {/* Usage meter — shown below header for free users */}
       {!isPro && (
@@ -381,11 +392,13 @@ const styles = StyleSheet.create({
   },
   bubble: { maxWidth: '78%', borderRadius: 16, padding: 12 },
   bubbleText: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 22 },
+  aiLabel: { fontSize: 10, fontFamily: 'Inter_600SemiBold', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4 },
   typingDots: { flexDirection: 'row', gap: 4, paddingVertical: 4, paddingHorizontal: 2 },
   dot: { width: 7, height: 7, borderRadius: 4, opacity: 0.4 },
   dot2: { opacity: 0.65 },
   dot3: { opacity: 0.9 },
   usageMeterWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  bannerWrap: { paddingHorizontal: 16, paddingTop: 12 },
   limitBanner: {
     flexDirection: 'row',
     alignItems: 'center',

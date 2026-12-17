@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { KeyboardProvider } from '@/utils/KeyboardProvider';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
@@ -22,28 +22,12 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { ActivityIndicator, View } from 'react-native';
 import type { ApiError } from '@/utils/apiFetch';
+import { getApiBaseUrl } from '@/utils/apiBase';
 
-// Set API base URL before any requests — required for Expo (runs outside web proxy)
-setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
-
-// DEV ONLY: if the URL contains ?devToken=<token>&devUser=<jsonencoded>, pre-seed
-// localStorage so the AuthProvider sees a valid session on first mount.
-// This is only used in development for screenshot/testing purposes.
-if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const devToken = params.get('devToken');
-    const devUser = params.get('devUser');
-    if (devToken) {
-      window.localStorage.setItem('productintel:auth_token', devToken);
-    }
-    if (devUser) {
-      window.localStorage.setItem('productintel:auth_user', decodeURIComponent(devUser));
-    }
-  } catch {
-    // ignore
-  }
-}
+// Set API base URL before any requests. On web this is '' (same-origin
+// relative /api on Vercel); on native it is EXPO_PUBLIC_API_URL / legacy
+// EXPO_PUBLIC_DOMAIN. Passing null clears the base for relative requests.
+setBaseUrl(getApiBaseUrl() || null);
 
 SplashScreen.preventAutoHideAsync();
 
@@ -54,6 +38,8 @@ const queryClient = new QueryClient({
       retry: (failureCount, error) => {
         const apiErr = error as ApiError;
         if (apiErr?.status === 401 || apiErr?.status === 403) return false;
+        // 503 not_configured won't fix itself by retrying
+        if (apiErr?.status === 503 || apiErr?.code === 'not_configured') return false;
         return failureCount < 2;
       },
       staleTime: 3 * 60 * 1000,

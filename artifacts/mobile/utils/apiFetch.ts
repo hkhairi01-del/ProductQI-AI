@@ -4,6 +4,7 @@
  * on every request. Throws structured errors that callers can inspect.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { messageFromErrorBody } from './errorMessage';
 
 const AUTH_TOKEN_KEY = 'productintel:auth_token';
 
@@ -12,11 +13,15 @@ const TIMEOUT_MS = 30_000;
 
 export interface ApiError extends Error {
   status: number;
+  /** Machine-readable error code from the API body, e.g. 'not_configured' (503). */
+  code?: string;
   upgradeRequired: boolean;
   plan?: string;
   limit?: number;
   used?: number;
   resetAt?: string;
+  /** Parsed JSON error body, e.g. a structured 503 carrying per-source statuses. */
+  body?: Record<string, unknown>;
 }
 
 /** Parse a non-ok response into a structured ApiError. */
@@ -29,14 +34,20 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
     // Not JSON — leave parsed empty
   }
   const err = new Error(
-    (parsed.error as string) ?? `API error ${res.status}`,
+    messageFromErrorBody(res.status, parsed) ?? `API error ${res.status}`,
   ) as ApiError;
   err.status = res.status;
+  err.code =
+    (parsed.code as string | undefined) ??
+    (typeof parsed.error === 'string' && /^[a-z0-9_]+$/.test(parsed.error)
+      ? parsed.error
+      : undefined);
   err.upgradeRequired = (parsed.upgradeRequired as boolean) ?? false;
   err.plan = parsed.plan as string | undefined;
   err.limit = parsed.limit as number | undefined;
   err.used = parsed.used as number | undefined;
   err.resetAt = parsed.resetAt as string | undefined;
+  err.body = parsed;
   return err;
 }
 

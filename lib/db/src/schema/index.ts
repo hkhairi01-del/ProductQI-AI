@@ -6,3 +6,4 @@ export * from "./emailVerifications";
 export * from "./passwordResets";
 export * from "./subscriptions";
 export * from "./usageLogs";
+export * from "./products";

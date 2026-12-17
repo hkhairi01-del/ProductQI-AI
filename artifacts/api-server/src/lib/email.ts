@@ -1,6 +1,8 @@
 import { logger } from "./logger";
+import { getAppBaseUrl, isDev } from "./env";
 
-const isDev = process.env.NODE_ENV !== "production";
+// isDev (lib/env) is true ONLY when NODE_ENV === "development", so
+// verification/reset links and tokens are never logged in production.
 
 // Sender shown in the From header.
 // Resend only allows sending from addresses on domains you have verified.
@@ -26,17 +28,38 @@ function resolveFromEmail(): string {
     }
     return raw;
   }
+  logger.warn(
+    "RESEND_FROM_EMAIL is not set — falling back to Resend's test sender " +
+      "(onboarding@resend.dev), which only delivers to the Resend account " +
+      "owner. Set RESEND_FROM_EMAIL to an address on a verified domain " +
+      "before inviting real users.",
+  );
   return "ProductIntel AI <onboarding@resend.dev>";
 }
 
 const FROM_EMAIL = resolveFromEmail();
 
-// Base URL used to build verification / password-reset links.
-// Falls back to the Replit dev domain so links work in preview even without
-// an APP_URL env var.
-const APP_URL =
-  process.env.APP_URL ??
-  `https://${process.env.REPLIT_DEV_DOMAIN ?? "localhost"}`;
+/** True when RESEND_API_KEY is set (email sends fail gracefully when false). */
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+
+/**
+ * Base URL for verification / password-reset links: APP_URL, else the
+ * Vercel deployment URL, else localhost in development only (lib/env).
+ * When nothing is configured in production, log loudly and use a relative
+ * path rather than emitting an "https://undefined/..." link.
+ */
+function appBaseUrl(): string {
+  const base = getAppBaseUrl();
+  if (!base) {
+    logger.error(
+      "APP_URL is not set and no Vercel URL is available — email links will be relative and unusable. Set APP_URL.",
+    );
+    return "";
+  }
+  return base;
+}
 
 // ─── Core send helper ─────────────────────────────────────────────────────────
 
@@ -86,7 +109,7 @@ export async function sendVerificationEmail(
   to: string,
   emailToken: string,
 ): Promise<boolean> {
-  const link = `${APP_URL}/verify-email?token=${emailToken}`;
+  const link = `${appBaseUrl()}/verify-email?token=${emailToken}`;
   if (isDev) {
     logger.info({ to, link, token: emailToken }, "📧 [DEV] Email verification link");
   }
@@ -97,7 +120,7 @@ export async function sendPasswordResetEmail(
   to: string,
   resetToken: string,
 ): Promise<boolean> {
-  const link = `${APP_URL}/reset-password?token=${resetToken}`;
+  const link = `${appBaseUrl()}/reset-password?token=${resetToken}`;
   if (isDev) {
     logger.info({ to, link, token: resetToken }, "📧 [DEV] Password reset link");
   }
@@ -184,7 +207,7 @@ function welcomeTemplate(name?: string | null): string {
     <p>Your account is ready. ProductIntel AI helps you discover winning dropshipping products, analyze ad creatives, and stay ahead of market trends — all powered by AI.</p>
     <p><strong>What you can do:</strong></p>
     <ul style="padding-left:20px;margin:0 0 20px;">
-      <li style="margin-bottom:8px;">🔍 Discover trending products with real-time signals</li>
+      <li style="margin-bottom:8px;">🔍 Discover trending products with AI-generated estimates</li>
       <li style="margin-bottom:8px;">📈 Analyze top-performing ad creatives</li>
       <li style="margin-bottom:8px;">🤖 Get AI-powered product intelligence</li>
       <li style="margin-bottom:8px;">📊 Track market trends in your niche</li>

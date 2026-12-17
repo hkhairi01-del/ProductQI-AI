@@ -1,79 +1,66 @@
-import Stripe from 'stripe';
-import { StripeSync } from 'stripe-replit-sync';
+import Stripe from "stripe";
 
 /**
- * Fetches Stripe credentials from the Replit connection API.
- * Not cached -- tokens can rotate, so fetch fresh each time.
+ * Standard env-based Stripe integration.
+ *
+ * Required env vars (names only — set values in the deployment's env config):
+ *   STRIPE_SECRET_KEY      secret/restricted API key
+ *   STRIPE_WEBHOOK_SECRET  signing secret for POST /api/stripe/webhook
+ *   STRIPE_PRICE_ID_PRO    price ID of the Pro subscription
+ *
+ * When STRIPE_SECRET_KEY is absent, billing endpoints return a graceful
+ * 503 { error, code: "stripe_not_configured" } and the rest of the app
+ * keeps working.
  */
-async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecret?: string }> {
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY
-    ? "repl " + process.env.REPL_IDENTITY
-    : process.env.WEB_REPL_RENEWAL
-      ? "depl " + process.env.WEB_REPL_RENEWAL
-      : null;
-
-  if (!hostname || !xReplitToken) {
-    throw new Error(
-      'Missing Replit environment variables. ' +
-      'Ensure the Stripe integration is connected via the Integrations tab.'
-    );
+export class StripeNotConfiguredError extends Error {
+  readonly code = "stripe_not_configured";
+  constructor(message = "Stripe is not configured") {
+    super(message);
+    this.name = "StripeNotConfiguredError";
   }
+}
 
-  const resp = await fetch(
-    `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
-    {
-      headers: { Accept: "application/json", X_REPLIT_TOKEN: xReplitToken },
-      signal: AbortSignal.timeout(10_000),
-    }
-  );
+export function isStripeConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+}
 
-  if (!resp.ok) {
-    throw new Error(`Failed to fetch Stripe credentials: ${resp.status} ${resp.statusText}`);
-  }
+export function getStripeWebhookSecret(): string | null {
+  return process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
+}
 
-  const data = await resp.json() as {
-    items?: { settings?: { secret?: string; secret_key?: string; webhook_secret?: string } }[];
-  };
-  const settings = data.items?.[0]?.settings;
-  const secretKey = settings?.secret ?? settings?.secret_key;
+export function getStripePriceIdPro(): string | null {
+  return process.env.STRIPE_PRICE_ID_PRO?.trim() || null;
+}
 
-  if (!secretKey) {
-    throw new Error(
-      'Stripe integration not connected or missing secret key. ' +
-      'Connect Stripe via the Integrations tab first.'
-    );
-  }
-
+/** Body returned by billing endpoints when Stripe is not configured. */
+export function stripeNotConfiguredBody(): { error: string; code: string } {
   return {
-    secretKey,
-    webhookSecret: settings?.webhook_secret,
+    error: "Billing is not configured yet. Please try again later.",
+    code: "stripe_not_configured",
   };
 }
 
-/**
- * Returns a fresh authenticated Stripe client.
- * Not cached -- fetches credentials on every call so rotated keys are picked up.
- */
-export async function getUncachableStripeClient(): Promise<Stripe> {
-  const { secretKey } = await getStripeCredentials();
-  return new Stripe(secretKey);
-}
+let cachedClient: Stripe | null = null;
+let cachedKey: string | null = null;
 
 /**
- * Returns a fresh StripeSync instance for webhook processing and data sync.
- * Not cached -- fetches credentials on every call so rotated keys are picked up.
+ * Authenticated Stripe client from STRIPE_SECRET_KEY.
+ * Cached per key value so a rotated key is picked up without a restart.
+ * Throws StripeNotConfiguredError when the key is absent.
  */
-export async function getStripeSync(): Promise<StripeSync> {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL environment variable is required');
+export function getStripeClient(): Stripe {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!secretKey) {
+    throw new StripeNotConfiguredError("STRIPE_SECRET_KEY is not set");
   }
-
-  const { secretKey, webhookSecret } = await getStripeCredentials();
-  return new StripeSync({
-    poolConfig: { connectionString: databaseUrl },
-    stripeSecretKey: secretKey,
-    stripeWebhookSecret: webhookSecret ?? '',
-  });
+  if (!cachedClient || cachedKey !== secretKey) {
+    cachedClient = new Stripe(secretKey, {
+      // Identify this integration in Stripe's logs/dashboard.
+      appInfo: { name: "ProductIntel AI" },
+      maxNetworkRetries: 2,
+      timeout: 20_000,
+    });
+    cachedKey = secretKey;
+  }
+  return cachedClient;
 }

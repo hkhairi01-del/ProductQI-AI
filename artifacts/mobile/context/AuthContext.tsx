@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { apiUrl } from '@/utils/apiBase';
+import { messageFromErrorBody } from '@/utils/errorMessage';
 
 const AUTH_TOKEN_KEY = 'productintel:auth_token';
 const AUTH_USER_KEY = 'productintel:auth_user';
 
-const getBase = () => `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/auth`;
+const getBase = () => apiUrl('/api/auth');
 
 export interface AuthUser {
   id: number;
@@ -54,7 +56,9 @@ async function authFetch<T>(
     // Not a JSON body — fall through to error handling below
   }
   if (!res.ok) {
-    throw new Error((body.error as string) ?? `Request failed (${res.status})`);
+    throw new Error(
+      messageFromErrorBody(res.status, body) ?? `Request failed (${res.status})`,
+    );
   }
   return body as T;
 }

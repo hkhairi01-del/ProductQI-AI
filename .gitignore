@@ -47,3 +47,7 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Generated Vercel serverless bundle (built by artifacts/api-server/build.mjs)
+/api/index.mjs
+/api/index.mjs.map

@@ -24,9 +24,11 @@ export default function RegisterScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { signUp } = useAuth();
-  const { signInWithGoogle, signInWithApple, isGoogleConfigured } = useFirebaseAuth();
-  // Apple sign-in is only shown on iOS when Firebase is configured
-  const showApple = Platform.OS === 'ios';
+  const { signInWithGoogle, signInWithApple, isGoogleConfigured, isConfigured } =
+    useFirebaseAuth();
+  // Apple sign-in is iOS-only and needs Firebase configured; never on web
+  // (no web OAuth path yet — email/password is the web sign-in method).
+  const showApple = Platform.OS === 'ios' && isConfigured;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

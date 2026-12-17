@@ -32,11 +32,7 @@ export default function UpgradeScreen() {
     { label: t('upgrade.free_search'), included: true },
     { label: t('upgrade.free_trending'), included: true },
     { label: t('upgrade.free_market_stats'), included: true },
-    { label: t('upgrade.pro_daily_picks'), included: false },
-    { label: t('upgrade.pro_ads'), included: false },
-    { label: t('upgrade.pro_competitors'), included: false },
     { label: t('upgrade.pro_unlimited'), included: false },
-    { label: t('upgrade.pro_export'), included: false },
   ];
 
   const PRO_PLAN = [
@@ -44,11 +40,7 @@ export default function UpgradeScreen() {
     { label: t('upgrade.free_search'), included: true },
     { label: t('upgrade.free_trending'), included: true },
     { label: t('upgrade.free_market_stats'), included: true },
-    { label: t('upgrade.pro_daily_picks'), included: true },
-    { label: t('upgrade.pro_ads'), included: true },
-    { label: t('upgrade.pro_competitors'), included: true },
-    { label: t('upgrade.pro_export'), included: true },
-    { label: t('upgrade.pro_support'), included: true },
+
   ];
 
   const topInset = Platform.OS === 'web' ? 16 : insets.top;

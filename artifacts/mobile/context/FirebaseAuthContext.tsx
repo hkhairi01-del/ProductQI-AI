@@ -2,8 +2,13 @@
  * FirebaseAuthContext
  *
  * Wraps Firebase Authentication and exposes social sign-in methods:
- *   - Google (via @react-native-google-signin/google-signin)
- *   - Apple  (via expo-apple-authentication)
+ *   - Google (native only, via lib/socialAuth.ts)
+ *   - Apple  (iOS only, via lib/socialAuth.ts)
+ *
+ * The native social modules live behind lib/socialAuth(.web).ts so they are
+ * never imported into the web bundle; on web there is no OAuth path yet and
+ * the social buttons are hidden (isGoogleConfigured is false, Apple is
+ * iOS-only). Email/password auth is the web sign-in method.
  *
  * This context is intentionally separate from the backend AuthContext so the
  * two systems can evolve independently.
@@ -32,11 +37,17 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import {
+  appleSignIn,
+  configureGoogleSignIn,
+  googleSignInIdToken,
+  googleSignOut,
+  googleStatusCodes,
+  isNativeSocialAuthAvailable,
+} from '@/lib/socialAuth';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -86,16 +97,22 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(isFirebaseConfigured); // skip loading if not configured
 
-  const isGoogleConfigured = !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  // Google sign-in needs the native module (never on web), a configured
+  // Firebase app to exchange the token with, and a web client ID. Without
+  // all three the button would be doomed, so it stays hidden.
+  const isGoogleConfigured =
+    isNativeSocialAuthAvailable &&
+    Platform.OS !== 'web' &&
+    isFirebaseConfigured &&
+    !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
   // Configure Google Sign-In once on mount (only if credentials are available)
   useEffect(() => {
     if (!isGoogleConfigured) return;
-    GoogleSignin.configure({
-      webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-      iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-      offlineAccess: false,
-    });
+    configureGoogleSignIn(
+      process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    );
   }, [isGoogleConfigured]);
 
   // Subscribe to Firebase auth state changes (only if Firebase is configured)
@@ -149,12 +166,8 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
           'then add the EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID environment variable.',
       );
     }
-    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-    const response = await GoogleSignin.signIn();
-    if (response.type !== 'success' || !response.data.idToken) {
-      throw new Error('Google sign-in was cancelled or did not return an ID token.');
-    }
-    const googleCredential = GoogleAuthProvider.credential(response.data.idToken);
+    const idToken = await googleSignInIdToken();
+    const googleCredential = GoogleAuthProvider.credential(idToken);
     const userCredential = await signInWithCredential(auth, googleCredential);
     return userCredential.user;
   }, [isGoogleConfigured]);
@@ -174,13 +187,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
     const rawNonce = await generateNonce();
     const hashedNonce = await hashNonce(rawNonce);
 
-    const appleCredential = await AppleAuthentication.signInAsync({
-      requestedScopes: [
-        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-        AppleAuthentication.AppleAuthenticationScope.EMAIL,
-      ],
-      nonce: hashedNonce,
-    });
+    const appleCredential = await appleSignIn(hashedNonce);
 
     if (!appleCredential.identityToken) {
       throw new Error('Apple Sign-In did not return an identity token.');
@@ -214,12 +221,8 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
     if (auth) {
       await firebaseSignOut(auth).catch(() => {});
     }
-    // Also sign out of Google to clear the native session
-    try {
-      await GoogleSignin.signOut();
-    } catch {
-      // Google sign-out is best-effort
-    }
+    // Also sign out of Google to clear the native session (no-op on web)
+    await googleSignOut();
   }, []);
 
   // ── ID Token ────────────────────────────────────────────────────────────────
@@ -256,4 +259,5 @@ export function useFirebaseAuth(): FirebaseAuthContextValue {
 }
 
 // Re-export statusCodes from Google Sign-In for convenience in calling components
-export { statusCodes as googleStatusCodes };
+// (empty object on web, where the native module does not exist)
+export { googleStatusCodes };

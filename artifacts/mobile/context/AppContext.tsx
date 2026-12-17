@@ -23,13 +23,11 @@ interface AppContextValue {
 }
 
 const DEFAULT_FILTERS: ProductFilters = {
-  platform: 'all',
+  source: 'all',
   category: 'all',
-  minAiScore: 0,
-  maxPrice: 9999,
-  minProfit: 0,
-  saturation: 'all',
-  country: 'US',
+  minScore: 0,
+  maxPrice: null,
+  minMarginPct: 0,
 };
 
 const AppContext = createContext<AppContextValue | null>(null);

@@ -1,99 +1,123 @@
+/**
+ * Real-data contract (Phase 2).
+ *
+ * Every product field below is either fetched from a named source or
+ * explicitly null. Null means "the source did not provide this" — the UI
+ * hides null fields and must never substitute 0 or an invented value.
+ * The only modelled number is `score`, an estimate computed from the
+ * fetched fields listed in `provenance.fieldsUsed`.
+ */
+
+export type ProductSource = 'aliexpress' | 'ebay' | 'etsy';
+
+export interface Money {
+  amount: number;
+  currency: string;
+}
+
+export interface ProductProvenance {
+  source: ProductSource | string;
+  fetchedAt: string;
+  sourceUrl: string | null;
+  fieldsUsed: string[];
+}
+
+export interface ProductScore {
+  total: number;
+  /** 0–1 or 0–100 depending on backend; UI normalises for display. */
+  confidence: number;
+  breakdown: {
+    demand: number | null;
+    competition: number | null;
+    margin: number | null;
+    quality: number | null;
+  };
+  formulaVersion: string;
+}
+
 export interface Product {
   id: string;
+  source: ProductSource | string;
+  sourceId: string;
   title: string;
-  description: string;
-  category: string;
-  platform: 'aliexpress' | 'amazon' | 'shopify' | 'tiktok';
-  price: number;
-  priceMin: number;
-  priceMax: number;
-  imageUrl?: string;
-  aiScore: number;
-  trendScore: number;
-  saturationScore: number;
-  growthPercent: number;
-  monthlyOrders: number;
-  totalOrders: number;
-  revenueEstimate: number;
-  profitMarginEst: number;
-  competitorCount: number;
-  reviewCount: number;
-  reviewAvg: number;
-  shippingDays: number;
-  countryOrigin: string;
-  isHot: boolean;
-  isTrending: boolean;
-  tags: string[];
-  supplierName: string;
-  trendDirection: 'up' | 'down' | 'stable';
-  saturationLevel: 'low' | 'medium' | 'high';
-  trendHistory: number[];
-  pickReason?: string;
+  imageUrl: string | null;
+  sourceUrl: string | null;
+  price: Money | null;
+  supplierPrice: Money | null;
+  rating: number | null;
+  reviewCount: number | null;
+  orders: number | null;
+  competitionCount: number | null;
+  category: string | null;
+  provenance: ProductProvenance;
+  score: ProductScore | null;
 }
 
-export interface Ad {
-  id: string;
-  platform: 'facebook' | 'tiktok' | 'instagram' | 'pinterest' | 'youtube';
-  advertiserName: string;
-  advertiserDomain: string;
-  adType: 'image' | 'video' | 'carousel';
-  headline: string;
-  bodyText: string;
-  imageUrl?: string;
-  estimatedSpend: number;
-  likesCount: number;
-  sharesCount: number;
-  commentsCount: number;
-  runningDays: number;
-  isStillRunning: boolean;
-  targetCountries: string[];
-  category: string;
-  engagementRate: number;
-  productTitle: string;
-  ctaText: string;
-  estimatedConversions: number;
+export type SourceStatusValue =
+  | 'ok'
+  | 'not_configured'
+  | 'disabled'
+  | 'unavailable'
+  | 'error';
+
+export interface SourceStatus {
+  status: SourceStatusValue | string;
+  count?: number;
+  message?: string;
+  reason?: string;
 }
 
-export interface Competitor {
-  id: string;
-  name: string;
-  domain: string;
-  monthlyTrafficEst: number;
-  monthlyRevenueEst: number;
-  productCount: number;
-  trafficGrowth30d: number;
-  revenueGrowth30d: number;
-  topCategories: string[];
-  shopifyTheme?: string;
-  country: string;
-  trackingPixels: {
-    facebook?: boolean;
-    tiktok?: boolean;
-    google?: boolean;
-  };
-  techStack: string[];
-  avgProductPrice: number;
-  bestSellerTitle: string;
-  adSpendEst: number;
+export interface SourcesStatus {
+  aliexpress?: SourceStatus;
+  ebay?: SourceStatus;
+  etsy?: SourceStatus;
+  tiktok?: SourceStatus;
+  [key: string]: SourceStatus | undefined;
 }
 
-export interface MarketInsight {
-  title: string;
-  description: string;
-  trend: 'up' | 'down' | 'neutral';
-  category: string;
-  urgency: 'high' | 'medium' | 'low';
+export interface ProductsResponse {
+  dataSource: 'real' | string;
+  fetchedAt: string | null;
+  products: Product[];
+  sources: SourcesStatus;
+  /** Present when the backend answered a structured 503 (no source configured). */
+  unavailable?: boolean;
+  message?: string;
 }
 
+/**
+ * Dashboard stats may be entirely unavailable, or individual fields null.
+ * Only non-null numbers returned by the backend may be displayed, and they
+ * describe what was actually fetched — never global totals.
+ */
 export interface DashboardStats {
-  productsTracked: number;
-  trendingToday: number;
-  newOpportunities: number;
-  avgProfitMargin: number;
-  hotCategories: string[];
-  totalAdsTracked: number;
-  activeStores: number;
-  marketGrowthPct: number;
+  productsFetched: number | null;
+  sourcesOk: number | null;
+  avgScore: number | null;
+  avgPrice: Money | null;
+  hotCategories: string[] | null;
+  // Legacy field names, accepted only when the backend returns real values.
+  productsTracked: number | null;
+  trendingToday: number | null;
+  newOpportunities: number | null;
+  avgProfitMargin: number | null;
+}
+
+export interface DashboardStatsResponse {
+  dataSource: 'real' | string | null;
+  fetchedAt: string | null;
+  stats: DashboardStats | null;
+  sources: SourcesStatus;
+  unavailable: boolean;
+  message?: string;
+}
+
+/** Ads / competitors: structured unavailable until a real source exists. */
+export interface UnavailableFeatureResponse {
+  status: 'unavailable' | string;
+  reason?: string;
+  message?: string;
+  sources?: SourcesStatus;
 }
 
 export interface ChatMessage {
@@ -109,15 +133,15 @@ export interface SavedProduct {
   notes?: string;
 }
 
-export type FilterPlatform = 'all' | 'aliexpress' | 'amazon' | 'shopify' | 'tiktok';
-export type FilterSaturation = 'all' | 'low' | 'medium' | 'high';
+export type FilterSource = 'all' | ProductSource;
 
 export interface ProductFilters {
-  platform: FilterPlatform;
+  source: FilterSource;
   category: string;
-  minAiScore: number;
-  maxPrice: number;
-  minProfit: number;
-  saturation: FilterSaturation;
-  country: string;
+  /** Minimum estimated score (client-side filter over fetched products). */
+  minScore: number;
+  /** Maximum listing price amount; null = any. Client-side filter. */
+  maxPrice: number | null;
+  /** Minimum gross margin % where both prices are present. Client-side. */
+  minMarginPct: number;
 }

@@ -6,10 +6,13 @@ import { db, emailVerifications, passwordResets, sessions, users } from "@worksp
 import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../lib/email";
 import { omitPasswordHash, requireAuth, type RequestWithUser } from "../lib/auth";
 import { logger } from "../lib/logger";
-import { signinLimiter, signupLimiter, passwordLimiter, verifyEmailLimiter, oauthLimiter } from "../middlewares/rateLimiter";
+import { signinLimiter, signupLimiter, passwordLimiter, verifyEmailLimiter, oauthLimiter, resendVerificationLimiter } from "../middlewares/rateLimiter";
+import { isDev } from "../lib/env";
 
 const router = Router();
-const isDev = process.env.NODE_ENV !== "production";
+// isDev (lib/env) is true ONLY when NODE_ENV === "development", so
+// verification/reset tokens are never returned by a production deployment
+// with an unset or misspelled NODE_ENV.
 
 // ─── Apple JWKS cache (avoid round-trip on every login) ───────────────────────
 let _appleJwksKeys: Record<string, unknown>[] = [];
@@ -203,7 +206,7 @@ router.post("/verify-email", verifyEmailLimiter, async (req, res) => {
 });
 
 // ─── Resend Verification ──────────────────────────────────────────────────────
-router.post("/resend-verification", requireAuth, async (req, res) => {
+router.post("/resend-verification", resendVerificationLimiter, requireAuth, async (req, res) => {
   try {
     const { user } = req as RequestWithUser;
     if (user.emailVerified) {

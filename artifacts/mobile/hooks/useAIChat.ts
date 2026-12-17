@@ -9,9 +9,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { fetch } from 'expo/fetch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatMessage } from '@/types';
+import { apiUrl } from '@/utils/apiBase';
+import { messageFromErrorBody } from '@/utils/errorMessage';
 
 const AUTH_TOKEN_KEY = 'productintel:auth_token';
-const getBase = () => `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`;
+const getBase = () => apiUrl('/api');
 const getIntelBase = () => `${getBase()}/intelligence`;
 const getConvBase = () => `${getBase()}/conversations`;
 
@@ -198,7 +200,9 @@ export function useAIChat(initialConversationId?: number) {
         } catch {}
 
         const chatErr: ChatError = {
-          message: (parsed.error as string) ?? `Request failed (${response.status})`,
+          message:
+            messageFromErrorBody(response.status, parsed) ??
+            `Request failed (${response.status})`,
           upgradeRequired: (parsed.upgradeRequired as boolean) ?? false,
           resetAt: parsed.resetAt as string | undefined,
           limit: parsed.limit as number | undefined,

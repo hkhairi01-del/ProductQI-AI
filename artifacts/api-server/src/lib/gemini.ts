@@ -64,7 +64,23 @@ function extractRetryAfter(err: unknown): number {
 
 // ─── Singleton Gemini client ──────────────────────────────────────────────────
 
-const apiKey = process.env["GEMINI_API_KEY"];
+const apiKey = process.env["GEMINI_API_KEY"]?.trim() || undefined;
+
+/**
+ * Current Gemini model IDs (verified Dec 2026; the previous hardcoded model
+ * was shut down by Google on 2026-06-01). Both are env-overridable so a
+ * future model retirement is a config change, not a code change:
+ *   GEMINI_MODEL       JSON/scoring generation (default gemini-3.5-flash-lite)
+ *   GEMINI_CHAT_MODEL  streaming chat       (default gemini-3.8-flash)
+ */
+export const GEMINI_MODEL = process.env["GEMINI_MODEL"]?.trim() || "gemini-3.5-flash-lite";
+export const GEMINI_CHAT_MODEL =
+  process.env["GEMINI_CHAT_MODEL"]?.trim() || "gemini-3.8-flash";
+
+/** True when GEMINI_API_KEY is set (AI routes 503 gracefully when false). */
+export function isGeminiConfigured(): boolean {
+  return Boolean(apiKey);
+}
 
 /**
  * Singleton GoogleGenAI client. Null when GEMINI_API_KEY is not set.
@@ -90,7 +106,7 @@ export async function validateGeminiClient(): Promise<void> {
   try {
     // Lightweight probe — generate 1 token to confirm the key works.
     await gemini.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: GEMINI_MODEL,
       contents: [{ role: "user", parts: [{ text: "ping" }] }],
       config: { maxOutputTokens: 1 },
     });
@@ -208,7 +224,7 @@ export async function generateJSON<T>(
 
   const promise = withRetry(async () => {
     const response = await gemini.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: GEMINI_MODEL,
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
         responseMimeType: "application/json",

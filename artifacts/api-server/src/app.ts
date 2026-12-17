@@ -2,32 +2,20 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { isDatabaseConfigured } from "@workspace/db";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { WebhookHandlers } from "./webhookHandlers";
+import { getAllowedOrigins, isDev } from "./lib/env";
+import { WebhookHandlers, DatabaseNotConfiguredError } from "./webhookHandlers";
+import { StripeNotConfiguredError, stripeNotConfiguredBody } from "./stripeClient";
 
 const app: Express = express();
 
-// Replit runs behind a reverse proxy — trust the first X-Forwarded-For hop
-// so express-rate-limit sees the real client IP, not the proxy IP.
+// On Vercel the function sits behind exactly one proxy hop (Vercel's edge
+// appends the client IP to X-Forwarded-For), so trusting 1 hop gives
+// express-rate-limit the real client IP without allowing XFF spoofing.
+// Locally there is no proxy and the header is simply absent.
 app.set("trust proxy", 1);
-
-const isDev = process.env.NODE_ENV !== "production";
-
-function buildAllowedOrigins(): string[] {
-  const origins: string[] = [];
-  if (process.env.APP_URL) origins.push(process.env.APP_URL);
-  if (process.env.REPLIT_DOMAINS) {
-    for (const d of process.env.REPLIT_DOMAINS.split(",")) {
-      const trimmed = d.trim();
-      if (trimmed) origins.push(`https://${trimmed}`);
-    }
-  }
-  if (process.env.REPLIT_DEV_DOMAIN) {
-    origins.push(`https://${process.env.REPLIT_DEV_DOMAIN}`);
-  }
-  return origins;
-}
 
 // Security headers — applied before any route handlers
 app.use(
@@ -77,14 +65,13 @@ app.use(
     origin: (origin, callback) => {
       // No origin = native mobile client, curl, server-to-server — allow
       if (!origin) return callback(null, true);
-      // Development: allow all browser origins
+      // Development only (NODE_ENV === "development"): allow all origins
       if (isDev) return callback(null, true);
-      // Production: check against known domains
-      const allowed = buildAllowedOrigins();
-      if (allowed.length === 0 || allowed.includes(origin)) {
-        return callback(null, true);
-      }
-      callback(new Error(`CORS: origin '${origin}' not allowed`));
+      // Production: fail closed. Only APP_URL / Vercel deployment origins
+      // (plus CORS_ALLOWED_ORIGINS) are allowed; an empty allowlist denies
+      // every cross-origin browser request instead of allowing all.
+      const allowed = getAllowedOrigins();
+      return callback(null, allowed.includes(origin));
     },
     credentials: true,
   }),
@@ -111,6 +98,21 @@ app.post(
       await WebhookHandlers.processWebhook(req.body as Buffer, sig as string);
       res.status(200).json({ received: true });
     } catch (err) {
+      if (err instanceof StripeNotConfiguredError) {
+        logger.warn("Stripe webhook received but Stripe is not configured");
+        res.status(503).json(stripeNotConfiguredBody());
+        return;
+      }
+      if (err instanceof DatabaseNotConfiguredError) {
+        // 503 so Stripe retries once the database is provisioned.
+        logger.warn("Stripe webhook received but database is not configured");
+        res.status(503).json({
+          error: "Database is not configured yet. Please try again later.",
+          code: "database_not_configured",
+        });
+        return;
+      }
+      // Signature verification failures land here — 400, no detail leaked.
       logger.error({ err }, "Stripe webhook error");
       res.status(400).json({ error: "Webhook processing error" });
     }
@@ -121,6 +123,37 @@ app.post(
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
+// ── Database gate ────────────────────────────────────────────────────────────
+// When DATABASE_URL is absent the app shell must still load: health, the
+// Stripe webhook (which 503s itself so Stripe retries) and the static
+// checkout result pages stay reachable; every DB-backed route returns a
+// structured 503 instead of hanging on a connection attempt.
+const DB_EXEMPT_PATHS = new Set([
+  "/api/healthz",
+  "/api/stripe/webhook",
+  "/api/subscription/checkout/success",
+  "/api/subscription/checkout/cancel",
+  // Real-data read routes work without a database (direct source fetch
+  // + in-memory cache; honest empty when no source is configured).
+  // Auth/Pro/usage-tracked intelligence routes still need the DB.
+  "/api/intelligence/sources",
+  "/api/intelligence/products/trending",
+  "/api/intelligence/products/search",
+  "/api/intelligence/dashboard-stats",
+  "/api/intelligence/ads",
+  "/api/intelligence/competitors",
+]);
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (isDatabaseConfigured || DB_EXEMPT_PATHS.has(req.path)) {
+    next();
+    return;
+  }
+  res.status(503).json({
+    error: "Database is not configured yet. Please try again later.",
+    code: "database_not_configured",
+  });
+});
+
 app.use("/api", router);
 
 // ── 404 handler ───────────────────────────────────────────────────────────────
@@ -130,15 +163,27 @@ app.use((_req: Request, res: Response) => {
 
 // ── Centralised error handler ─────────────────────────────────────────────────
 // Must have four parameters so Express recognises it as an error handler.
+// Raw err.message is only exposed in development; production responses get a
+// generic message so upstream/internal detail never leaks to clients.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  const status = (err as { status?: number; statusCode?: number }).status
-    ?? (err as { statusCode?: number }).statusCode
-    ?? 500;
-  const message =
-    err instanceof Error ? err.message : "Internal Server Error";
+  const status =
+    (err as { status?: number; statusCode?: number }).status ??
+    (err as { statusCode?: number }).statusCode ??
+    500;
   logger.error({ err }, "Unhandled error");
   if (!res.headersSent) {
+    const message = isDev
+      ? err instanceof Error
+        ? err.message
+        : "Internal Server Error"
+      : status >= 500
+        ? "Internal Server Error"
+        : status === 413
+          ? "Payload Too Large"
+          : status === 404
+            ? "Not Found"
+            : "Bad Request";
     res.status(status).json({ error: message });
   }
 });
